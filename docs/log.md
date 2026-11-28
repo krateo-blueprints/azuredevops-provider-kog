@@ -11,6 +11,47 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-11-28 — oasgen-provider 1.0.0 (Ready in about 15 s after a create)
+
+- Pinned oasgen-provider 1.0.0, from 0.96.0, in one step (chart 0.19.0), measured on a disposable
+  GKE cluster with released artifacts only (run 100; teardown verified clean). The upgrade
+  regenerated all 25 RestDefinitions (`status.generatorBuild` stamped 25 of 25), and a carried
+  `GitRepository` kept its Azure DevOps id. Live suites: 12/12, 194 checks, 0 failed. The API server
+  refused 0 status writes across all 25 controllers.
+- **oasgen-provider#648 fixed (0.99.0):** a new `GitRepository` reached `Ready=True` 18 seconds
+  after creation, 3 of 3 (its Azure DevOps id was set after 3 seconds). On 0.96.0 in the same run,
+  before the upgrade, it took 112, 180 and 180 seconds, because `Ready` waited for the next periodic
+  resync (3 minutes). Expect `Ready` about 15 to 25 seconds after a create.
+- **oasgen-provider#919 fixed (0.98.0, unstructured-runtime v1.34.0):** before retrying a create
+  that was refused, the controller runs an existence check. For this chart's kinds with a
+  `findby`, a listing that finds no match is not proof of absence, so the check adopts a match or
+  the create is retried as before. Measured on 0.98.0 (2026-11-28) on a refused `GitRepository`:
+  every retried create was preceded by an existence check, and each check logged that absence cannot
+  be confirmed (a `findby` listing with no match is not proof of absence); none adopted, none found
+  it definitely absent. Azure DevOps refuses a second object for every such kind, so
+  nothing duplicates.
+- **oasgen-provider#922, #927:** a 90.5 and a 720 `validDuration` `PolicyBuildValidation` stayed
+  `Ready` with no drift over 400 seconds.
+- **oasgen-provider#901 still open** (planned for oasgen-provider 1.1.0). New in the known issue: a
+  CR stuck at `CreateOutcomeUnknown` emits no Warning event, because the API server refuses the
+  event for exceeding its 1024-character message limit (oasgen-provider#967); recognise it from the
+  `Ready` condition.
+- **0.97.0 (#943):** the oasgen-provider manager logs at debug level only when
+  `OASGEN_PROVIDER_DEBUG` is set (default off). The generated controllers' switch is unchanged
+  (`REST_CONTROLLER_DEBUG`).
+- Unchanged and re-measured on 1.0.0:
+  - The controller-restart trials recovered 4 of 4, with a passing control.
+  - Two replicas per controller: 25 of 25 steady, 0 of 800 readiness samples unreachable.
+  - A stranded `GitPush` deletes with a plain delete.
+  - The refused-create probe reaches `CreateRefusedPersistently`, all 4 checks.
+  - The manual remedy for a stuck CR, and the duplicate-match block.
+  - A lost create response on `Run`: 8 trials each created exactly 1 run, but 0 of 8 POSTs were
+    actually cut by the shortened timeout, so this run adds no lost-response evidence beyond 0.96.0
+    (7 of 7 not re-sent) and 0.98.0 (2 of 2 not re-sent).
+- Tested on the way and not pinned: 0.97.0, 0.98.0 and 0.99.0. oasgen-provider 1.0.1 was
+  retracted (use 1.0.0); do not install it: its recursive prune of the update request body (#963)
+  silently stops sending a nested field the update schema omits.
+
 ## 2026-11-26 — oasgen-provider 0.96.0 (fractions converge; the refused-create clock survives a failed read)
 
 - Pinned oasgen-provider 0.96.0, from 0.91.1, in one step. The upgrade regenerated all 25
