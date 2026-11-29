@@ -42,6 +42,16 @@ Curated history; release notes live in GitHub Releases.
 - Lost create response on `Run` (lr102, its own cluster after run 102): 4 of the 8 POSTs were cut and none was re-sent; every trial left exactly 1 run. The 3 CRs
   that stayed at `CreateOutcomeUnknown` were cleared by writing `status.id`.
 
+## 2026-11-29 — Known issue added: a GitRepository name that differs only in case
+
+- Known issue added to usage: a `GitRepository` whose `spec.name` differs only in case from an
+  existing repository does not adopt it (oasgen-provider#1007, open: `findby` compares names
+  exactly). Azure DevOps refuses the create with 409 TF400948; the CR stays at
+  `Ready=False/CreateOutcomeUnknown` and a plain delete waits. Measured on oasgen-provider 1.1.0
+  (chart 0.19.0 and 0.20.0): setting `spec.name` to the exact case adopted it (`Ready=True`, 139 s,
+  no create); on a delete, removing `krateo.io/external-create-pending` released it in 0 s and kept
+  the repository. Other `findby` kinds not measured.
+
 ## 2026-11-28 — oasgen-provider 1.0.0 (Ready in about 15 s after a create)
 
 - Pinned oasgen-provider 1.0.0, from 0.96.0, in one step (chart 0.19.0), measured on a disposable
