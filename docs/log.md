@@ -11,6 +11,37 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-11-29 — oasgen-provider 1.1.0 (update-path prune Events; nothing pruned on this chart)
+
+- Pinned oasgen-provider 1.1.0, from 1.0.0 (chart 0.20.0; the runs upgraded on chart 0.19.0), measured on disposable GKE clusters with
+  released artifacts only (runs 102 and 103b; every teardown verified clean). Run 102: all 25
+  RestDefinitions regenerated (`generatorBuild` 1.1.0-b932c9bd), live suites 12/12, 194 checks, 0
+  refused status writes.
+- **oasgen-provider#972 (new Events `UpdateBodyPruned`, `UpdateBodyObjectEmptied`):** run 103b
+  (12/12, 194 checks, with an event watch): 0 announced and 0 emitted over the whole suite phase,
+  across 25 of 25 controller logs; no Event was rejected. A static census of this chart on 1.1.0:
+  21 of 25 kinds have an update verb, and 0 fields are pruned or emptied on any of them, so the
+  recursive update-body prune (#963, kept in 1.1.0) drops nothing from this chart's updates.
+  oasgen-provider 1.0.1 is retracted upstream; do not use it.
+- **oasgen-provider#648:** the delay was fixed in 0.99.0; the upstream issue stays open on whether
+  15 s is the right hint for a create. A new `GitRepository` was Ready in 18 s, 3 of 3, on both
+  1.0.0 and 1.1.0.
+- **oasgen-provider#901 still open:** its fix is held upstream on unstructured-runtime#137; a
+  clearer report for the stuck state is being designed in unstructured-runtime#140. `GitRepository`
+  cannot use the opt-in `absenceIsAuthoritative` (#987), because Azure DevOps lets a repository be
+  renamed and the lookup matches on `name`. 1.1.0 shortens the existence-check message (#967); this
+  chart has not yet measured a stuck CR of a kind with a `findby` on 1.1.0.
+- **Known issue for old charts (oasgen-provider#994):** chart 0.3.0 to 0.12.0 can delete a different
+  check on `CheckApproval` and `CheckRequiredTemplate`; no occurrence is known. Upgrade to 0.13.0 or
+  later. Documented in usage.
+- Unchanged from 1.0.0: P846/P846R (refused create and controller restart, 4 of 4 recovered); P119
+  (a `GitPush` whose existence check can never answer; plain delete completes in 1 s); #927
+  (fractional `validDuration`, no drift over 400 s); P789 (two `Group`s with one `displayName` are
+  refused, not adopted). Controller readiness with 2 replicas (#843): 25 of 25 steady, 0 of 800
+  samples unreachable.
+- Lost create response on `Run` (lr102, its own cluster after run 102): 4 of the 8 POSTs were cut and none was re-sent; every trial left exactly 1 run. The 3 CRs
+  that stayed at `CreateOutcomeUnknown` were cleared by writing `status.id`.
+
 ## 2026-11-28 — oasgen-provider 1.0.0 (Ready in about 15 s after a create)
 
 - Pinned oasgen-provider 1.0.0, from 0.96.0, in one step (chart 0.19.0), measured on a disposable
