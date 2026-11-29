@@ -180,8 +180,9 @@ The existing repository is not changed, and nothing is duplicated.
   the controller's next periodic resync: `Ready=True`, `status.id` = its id, 139 s after the change
   (the resync interval is 3 minutes). No create request was sent. While it waits, the controller log
   shows `Cannot update external resource ... unresolved path parameter(s) [repositoryId]` a few
-  times (6 in the measured run). These are refused before any request is sent, and they stop once
-  the CR is adopted. The
+  times (6 in the measured run). They are expected and harmless here: each is refused before any
+  request is sent, and they stop once the controller's error-retry limit is spent (the measured run
+  stopped about 100 s before the CR was adopted). They do not mean the fix failed. The
   `krateo.io/external-create-pending` annotation stays on the CR beside a newer
   `krateo.io/external-create-succeeded`. That is expected.
 - **If you are deleting the CR instead:** the delete waits. Removing
