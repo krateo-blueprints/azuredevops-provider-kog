@@ -154,6 +154,48 @@ versions, a `CheckApproval` or `CheckRequiredTemplate` CR deleted right after it
 Azure DevOps holds another check with the same type and resource, can delete that other check. No
 occurrence is known. Upgrade the chart to 0.13.0 or later.
 
+### Known issue: a GitRepository name that differs only in case from an existing repository
+
+Azure DevOps treats repository names without regard to case. A create of `KOG-E2E-CASE` while
+`kog-e2e-case` exists is refused with HTTP 409 `GitRepositoryNameAlreadyExistsException` ("TF400948:
+A Git repository with the name ... already exists"). A GET by the upper-case name returns the
+existing repository. oasgen-provider's `findby` compares names exactly (oasgen-provider#1007, open).
+So a `GitRepository` CR whose `spec.name` differs only in case from an existing repository does
+**not** adopt it:
+
+- the controller tries a create, Azure DevOps refuses it with 409, and the CR stays at
+  `Ready=False` with reason `CreateOutcomeUnknown` and the `krateo.io/external-create-pending`
+  annotation;
+- a plain `kubectl delete` of the CR does not complete.
+
+The existing repository is not changed, and nothing is duplicated.
+
+- **How to recognise it:** `Ready=False/CreateOutcomeUnknown` on a `GitRepository` whose name
+  matches an existing repository apart from case. The controller log has `Vendor rejected the
+  request; its explanation follows and is deliberately NOT on the resource`, and its
+  `vendorResponse` contains `TF400948 ... already exists`. The vendor's text is kept off the CR by
+  design.
+- **Fix:** set `spec.name` to the existing repository's exact case. Edit no annotation. Measured:
+  the CR recorded the create as succeeded within a second, and adopted the existing repository at
+  the controller's next periodic resync: `Ready=True`, `status.id` = its id, 139 s after the change
+  (the resync interval is 3 minutes). No create request was sent. While it waits, the controller log
+  shows `Cannot update external resource ... unresolved path parameter(s) [repositoryId]` a few
+  times (6 in the measured run). They are expected and harmless here: each is refused before any
+  request is sent, and they stop once the controller's error-retry limit is spent (the measured run
+  stopped about 100 s before the CR was adopted). They do not mean the fix failed. The
+  `krateo.io/external-create-pending` annotation stays on the CR beside a newer
+  `krateo.io/external-create-succeeded`. That is expected.
+- **If you are deleting the CR instead:** the delete waits. Removing
+  `krateo.io/external-create-pending` released it immediately (measured: 0 s, no create), and the
+  existing repository was kept, because the CR never adopted it. Remove the annotation only on a CR
+  that is being deleted. On a live CR, removing it enqueues a create (the controller's own message
+  says so, oasgen-provider#674); while the case is still wrong, Azure DevOps is expected to refuse
+  that create again (not measured).
+
+Measured on 2026-11-29, oasgen-provider 1.1.0, chart 0.19.0 and 0.20.0, disposable GKE clusters,
+`kog-e2e` objects only, every teardown verified clean. The other kinds with a `findby` were not
+measured for this.
+
 ### Fixed in 0.98.0: a refused create is checked for an existing object before it is retried
 
 Up to 0.97.0, in every oasgen-provider release its maintainers checked (0.80.0 to 0.96.0), a create
