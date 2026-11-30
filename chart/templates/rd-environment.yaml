@@ -33,6 +33,7 @@ spec:
         method: GET
         path: /{organization}/{project}/_apis/distributedtask/environments
         itemsPath: value
+        identifierComparison: caseFold
         # The list filters by name server-side; bound so `name` is not a second spec field.
         fieldMapping:
           - inQuery: name

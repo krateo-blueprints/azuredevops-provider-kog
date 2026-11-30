@@ -31,9 +31,13 @@ spec:
         method: GET
         path: /{organization}/{project}/_apis/packaging/feeds
         itemsPath: value
+        identifierComparison: caseFold
       - action: create
         method: POST
         path: /{organization}/{project}/_apis/packaging/feeds
+        conflictNotCreated:
+          - path: .typeKey
+            equals: [FeedNotReleasedException]
       - action: get
         method: GET
         path: /{organization}/{project}/_apis/packaging/feeds/{feedId}
