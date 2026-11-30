@@ -22,6 +22,38 @@ Curated history; release notes live in GitHub Releases.
   new feed. Not measured: removing the annotation without purging, a plain delete of the stuck CR,
   how long Azure DevOps keeps a deleted feed, the web UI purge.
 
+## 2026-11-30 — oasgen-provider 1.4.0 (RDC-only: unstructured-runtime v1.38.1; stranded creates escalate and a delete says why it waits)
+
+- Pinned oasgen-provider 1.4.0 (commit ca6f903), from 1.3.0 (chart 0.22.0; the upgrade run was on
+  chart 0.21.0). It is RDC-only: unstructured-runtime v1.38.1, oasgen-provider#1005 (an Event clamp),
+  #1009 and #1010. Image indexes verified on GHCR: oasgen-provider `sha256:9c3d8301…` (amd64
+  `1082d9f7f8d0…`), rest-dynamic-controller `sha256:74c01777…` (amd64 `ff6e7d0bf93b…`).
+- Run 105 (2026-11-30, upgrade 1.3.0 to 1.4.0 on chart 0.21.0, GKE): live suites 12/12, 194 checks.
+  Every controller's `Starting.` line prints `createOutcomeUnresolvedAfter=0` (0 means the runtime
+  default of 15m). Pruned/Emptied announcements 0. `UnmodelledKeysPresent`: 20 announcements, each
+  with its Event, and no re-announce on the carried-over CR. `UnmodelledKeysReplayed`: 0, because no
+  kind in this chart declares update-verb `partialFields`. Event clamp marker `[truncated`: 0 hits
+  over 1612 distinct Events. #972 prune events 0. `observedGeneration` PASS.
+- Lost create response on `Run` (lr105, its own cluster after run 105, oasgen-provider 1.4.0): 6 of 8 trials had a POST time out, 0 re-fired, and every trial left exactly 1 run. The 6 triggered CRs stayed at `Ready=False/CreateOutcomeUnknown` (Synced: "…and never will…") and did not escalate: 28.5 to 36 min after `krateo.io/external-create-pending`, with the default bound, none showed `CreateOutcomeUnresolved` and the controller logged no escalation. Writing `status.id` cleared 6 of 6 (`Ready=True` after 2m52s to 2m57s, 0 more runs). Same shape as lr104 on 1.3.0.
+- New 1.4.0 behaviour for a stranded CR (runs s140a and s140d on 1.4.0): a `GitRepository` (a kind with a `findby`)
+  stranded at `CreateOutcomeUnknown` escalates after the 15m bound (measured 105 s after `pendingSince` plus the
+  bound, within one 180 s resync), moves to `Ready=False/CreateOutcomeUnresolved` with a Warning event, and stayed
+  there for the 300 s observed. Deleting a stranded CR
+  gives `Ready=False/DeletionWaitsOnCreateOutcome` within about 6 s, with a log line and a Warning
+  event; the finalizer is held and the deleting arm has no time bound (held 300 s, vendor object
+  unchanged). Removing `krateo.io/external-create-pending` while deleting released the CR in 1 s and
+  kept the vendor object. Inside a core-provider composition (core-provider 2.13.148) the parent
+  read as failed while the child was stuck; deleting it showed `Ready=False/Deleting` with "waiting
+  for N managed child(ren)…", and after the 5m grace the parent emitted `ChildTeardownAbandoned` and
+  was gone while the child stayed held.
+- New known issue, unstructured-runtime#149 (open, no fix in progress): when a CR is adopted or
+  recovered and that pass is dispatched as Observe, drift found in it is not followed by an
+  immediate Update; it is applied on the next resync, so the delay is bounded by one
+  `resyncInterval` (180 s by default). A latency defect, not a strand. 103.2 s in one run (run s140c: an `Environment` adopted on oasgen-provider 1.4.0; the Update came on the next resync, identified by its work item's `queuedAt`).
+- Docs correction: in usage, "a stranded CR can now be deleted with a plain `kubectl delete`" is now
+  scoped to 0.86.0. 0.85.2 was never measured for this, and upstream's per-tag count shows the marking
+  first appears in 0.86.0.
+
 ## 2026-11-30 — oasgen-provider 1.3.0 (observedGeneration written; startup grace-period line)
 
 - Pinned oasgen-provider 1.3.0, from 1.1.0 in one step (chart 0.21.0), measured on a disposable GKE

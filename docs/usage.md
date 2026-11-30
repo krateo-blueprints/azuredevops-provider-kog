@@ -1,7 +1,7 @@
 ---
 type: Usage
 title: azuredevops-provider-kog — usage
-description: How to install azuredevops-provider-kog on a cluster running oasgen-provider 1.3.0, provide the Azure DevOps PAT, know what the controller logs unredacted, and migrate from the unmigrated classic provider or legacy KOG chart.
+description: How to install azuredevops-provider-kog on a cluster running oasgen-provider 1.4.0, provide the Azure DevOps PAT, know what the controller logs unredacted, and migrate from the unmigrated classic provider or legacy KOG chart.
 resource: oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog
 tags: [krateo, kog, usage, install, migration]
 timestamp: 2026-11-07T00:00:00Z
@@ -11,8 +11,8 @@ timestamp: 2026-11-07T00:00:00Z
 
 ## Prerequisites
 
-- Kubernetes **>= 1.36** (required by the oasgen-provider 1.3.0 chart).
-- oasgen-provider **1.3.0**: install the `oasgen-provider-crds` chart, then `oasgen-provider`.
+- Kubernetes **>= 1.36** (required by the oasgen-provider 1.4.0 chart).
+- oasgen-provider **1.4.0**: install the `oasgen-provider-crds` chart, then `oasgen-provider`.
   [examples/dev-cluster](../examples/dev-cluster/README.md) has the commands.
 - An Azure DevOps PAT in a Secret. The PAT goes in the Configuration's basic-auth `password`.
 
@@ -20,7 +20,7 @@ timestamp: 2026-11-07T00:00:00Z
 
 ```sh
 helm install azuredevops-provider-kog oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog \
-  --version 0.21.0 --namespace krateo-system
+  --version 0.22.0 --namespace krateo-system
 ```
 
 Both charts are also in the krateo-blueprints helm index (`operators` channel), with the same bytes.
@@ -46,7 +46,7 @@ kubectl -n krateo-system create secret generic azuredevops-pat \
   --from-literal=username=kog --from-literal=token="$AZURE_DEVOPS_PAT"
 helm install azuredevops-provider-kog-config \
   oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
-  --version 0.21.0 --namespace krateo-system
+  --version 0.22.0 --namespace krateo-system
 ```
 
 Use a PAT scoped to one organization: global PATs stop working on 2026-12-01.
@@ -71,7 +71,7 @@ from at least 0.70.0), on the 15 kinds with a `findby`: `CheckApproval`, `CheckE
 `CheckRequiredTemplate`, `Environment`, `Feed`, `GitRepository`, `Group`, `Pipeline`, `PullRequest`,
 `Queue`, the four `ServiceEndpoint*` kinds and `TeamProject`. Reported upstream as
 oasgen-provider#901; not fixed in any release yet (present in 0.96.0, measured; still open in
-oasgen-provider 1.3.0, see "Where it stands upstream" below).
+oasgen-provider 1.4.0, see "Where it stands upstream" below).
 
 When a create request fails at the network level, with no HTTP status (for example `connection
 reset by peer`), the controller cannot tell whether Azure DevOps made the object. Before trying
@@ -111,12 +111,18 @@ waits with it.
 - **Not measured:** a create Azure DevOps would accept, interrupted naturally. A CR put into that
   state by hand (below) behaves the same way.
 
-**Where it stands upstream (oasgen-provider 1.3.0):** the issue is still open.
+**Where it stands upstream (oasgen-provider 1.4.0):** the issue is still open.
 
 - oasgen-provider#901 was open on 2026-11-30 (checked on GitHub). Earlier text said its fix was held
   on unstructured-runtime#137; that issue is now closed. This chart has not measured whether 1.3.0
   changes the stuck state.
 - unstructured-runtime#140 (a clearer report on the CR for this state) was open on 2026-11-30.
+  oasgen-provider 1.4.0 already changes what the CR shows in this state. Measured on 1.4.0 with a
+  `GitRepository` stranded at `CreateOutcomeUnknown` by a case-variant name, not by a network error
+  (runs s140a and s140d): after the 15m bound it moves to `Ready=False/CreateOutcomeUnresolved` with
+  a Warning event; a delete shows `Ready=False/DeletionWaitsOnCreateOutcome` and waits with no time
+  bound; removing `krateo.io/external-create-pending` while it is deleting releases it in 1 s. The
+  network-error path itself was not re-measured on 1.4.0.
 - `GitRepository` cannot use oasgen's opt-in `absenceIsAuthoritative` (#987), because Azure DevOps lets a repository
   be renamed and the lookup matches on `name`.
 
@@ -198,7 +204,7 @@ Measured on 2026-11-29, oasgen-provider 1.1.0, chart 0.19.0 and 0.20.0, disposab
 `kog-e2e` objects only, every teardown verified clean. The other kinds with a `findby` were not
 measured for this.
 
-**Not re-measured on oasgen-provider 1.3.0.** Treat it as still present. Tracked upstream as
+**Not re-measured on oasgen-provider 1.3.0 or 1.4.0.** Treat it as still present. Tracked upstream as
 oasgen-provider#1007 (open on 2026-11-30).
 
 ### Known issue: a Feed deleted and re-applied with the same name stays at CreateOutcomeUnknown
@@ -248,6 +254,18 @@ a plain delete of the stuck `Feed` CR; how long Azure DevOps keeps a deleted fee
 
 Measured on 2026-11-30, oasgen-provider 1.3.0, chart 0.21.0, on a disposable GKE cluster (run
 freuse1). Other kinds were not measured for this.
+
+### Known issue: unstructured-runtime#149, drift found when a CR is adopted or recovered is applied on the next resync
+
+When a CR is adopted or recovered and the pass that does it is dispatched as Observe, drift found in
+that pass is not followed by an immediate Update. The change is applied on the next resync, so the
+delay is bounded by one `resyncInterval` (180 s by default). It is a latency defect, not a strand:
+the change is applied, later.
+
+- **Measured:** 103.2 s in one run (run s140c: an `Environment` adopted on oasgen-provider 1.4.0; the Update came on the next resync, identified by its work item's `queuedAt`).
+  Other runs and kinds: not measured.
+- **Upstream:** unstructured-runtime#149, open, with no fix in progress.
+  <https://github.com/krateo-platformops/unstructured-runtime/issues/149>
 
 ### Fixed in 0.98.0: a refused create is checked for an existing object before it is retried
 
@@ -314,18 +332,18 @@ Azure DevOps took a CR from `CreateRefusedPersistently` back to `Creating` with 
 `lastTransitionTime`. "Cannot observe external resource" in the controller log shows when a read
 failed.
 
-### Upgrading oasgen-provider to 1.3.0
+### Upgrading oasgen-provider to 1.4.0
 
 Upgrade the `oasgen-provider-crds` chart first, then `oasgen-provider`, with a plain
 `helm upgrade` (no `--reset-values`, or your `rdc.env` settings are dropped). Both steps were
 measured on disposable GKE clusters with this chart's 25 kinds: 0.57.0 to 0.61.0, 0.61.0 to 0.62.0
 (2026-11-12), 0.62.0 to 0.63.1 and 0.63.1 to 0.64.0 (2026-11-13), 0.64.0 to 0.65.0 and 0.65.0 to 0.66.0 (2026-11-14), 0.66.0 to 0.68.0, 0.66.0 to 0.69.0 and 0.69.0 to 0.71.0 (2026-11-15), 0.71.0 to 0.72.0 and 0.72.0 to 0.73.0 (2026-11-16), 0.73.0 to 0.74.0 and 0.73.0 to 0.76.0 in one step (2026-11-17), 0.76.0 to 0.84.0 in one step (2026-11-21), 0.84.0 to 0.85.2, 0.84.0 to 0.86.0, 0.86.0 to 0.87.0, 0.87.0 to 0.89.0 and 0.87.0 to 0.90.0 (2026-11-22), 0.90.0 to 0.91.1 (2026-11-23), and 0.91.1 to 0.94.0 and 0.91.1 to 0.96.0 in one step (2026-11-25), and 0.96.0 to 1.0.0 in one step (2026-11-28), and 1.0.0 to 1.1.0 twice (2026-11-29), and 1.1.0 to 1.3.0 in one step (2026-11-29/30).
-Install oasgen-provider 1.3.0 first, then this chart (0.21.0). This chart did not pin 1.2.0: the upgrade goes from 1.1.0 straight to 1.3.0, and 1.2.0 was not measured end to end.
+Install oasgen-provider 1.4.0 first, then this chart (0.22.0). The 1.3.0 to 1.4.0 upgrade was measured on chart 0.21.0. This chart did not pin 1.2.0: the previous pin went from 1.1.0 straight to 1.3.0, and 1.2.0 was not measured end to end.
 Larger jumps were not run on
 their own. What to
 expect:
 
-- Every RestDefinition is regenerated (`status.generatorBuild` becomes `1.3.0-45407236…`, stamped on 25 of 25) with no
+- Every RestDefinition is regenerated (`status.generatorBuild` becomes `1.4.0-ca6f9031…`, stamped on 25 of 25 in run 105) with no
   reconciler error and no provider restart. The status-update conflict 0.57.0 logs once per
   RestDefinition after an upgrade (oasgen-provider#579) is gone.
 - **Every generated controller rolls once**, because its image moves to the new
@@ -422,6 +440,36 @@ expect:
   Measured by rendering the 0.84.0 chart with `--set rdc.metrics.port=8080`. At the default of 0 the
   block is not rendered and 0.84.0 works. On 0.80.0 and earlier the chart refuses the value. On
   0.86.0 and later the same render parses, with the `metrics` port alongside `http` and `health`.
+- **New in 1.4.0 (1.3.0 to 1.4.0, chart 0.22.0; the upgrade run was on chart 0.21.0):** oasgen-provider
+  1.4.0 is RDC-only: it moves the rest-dynamic-controller to unstructured-runtime v1.38.1 and adds
+  oasgen-provider#1005 (an Event clamp), #1009 and #1010. Measured in run 105 on a disposable GKE
+  cluster on 2026-11-30, upgrading from 1.3.0 on chart 0.21.0.
+  - **Upgrade:** live suites 12/12, 194 checks.
+  - **New on the `Starting.` line:** every controller prints `createOutcomeUnresolvedAfter=0`. 0
+    means the runtime default of 15m applies; this chart sets no value.
+  - **Prune Events:** 0 `UpdateBodyPruned` or `UpdateBodyObjectEmptied` announcements; 0 #972 prune
+    events.
+  - **`UnmodelledKeysPresent`:** 20 announcements, each with its Event, and no re-announce on the
+    carried-over CR. `UnmodelledKeysReplayed`: 0, because no kind in this chart declares
+    update-verb `partialFields`.
+  - **Event clamp:** the `[truncated` marker appeared 0 times over 1612 distinct Events.
+  - **`observedGeneration`:** PASS.
+  - Lost create response on `Run` (lr105, its own cluster after run 105, oasgen-provider 1.4.0): 6 of 8 trials had a POST time out, 0 re-fired, and every trial left exactly 1 run. The 6 triggered CRs stayed at `Ready=False/CreateOutcomeUnknown` (Synced: "…and never will…") and did not escalate: 28.5 to 36 min after `krateo.io/external-create-pending`, with the default bound, none showed `CreateOutcomeUnresolved` and the controller logged no escalation. Writing `status.id` cleared 6 of 6 (`Ready=True` after 2m52s to 2m57s, 0 more runs). Same shape as lr104 on 1.3.0.
+  - **New in 1.4.0, a CR stranded at `CreateOutcomeUnknown` (measured on 1.4.0, runs s140a and
+    s140d):**
+    - After the 15m bound a `GitRepository` (a kind with a `findby`) escalates. Measured 105 s after `pendingSince` plus the bound,
+      within one 180 s resync. It moves to `Ready=False/CreateOutcomeUnresolved`, gets a Warning event, and stayed there for the 300 s observed.
+    - **Not on `Run`:** the escalation was measured on `GitRepository`, a kind with a `findby`. On `Run`, whose existence check can never answer, 6 of 6 CRs stuck by a lost create response stayed at `CreateOutcomeUnknown` for 28.5 to 36 min with no escalation (lr105). This is by design, not a missing escalation: according to the controller's source (the oasgen-provider maintainers' reading of unstructured-runtime v1.38.1), a CR whose existence check can never answer keeps `CreateOutcomeUnknown` with "never will", the stronger statement, and is never moved to the time-bounded `CreateOutcomeUnresolved`. Recover them by writing `status.id`, as before.
+    - Deleting a stranded CR gives `Ready=False/DeletionWaitsOnCreateOutcome` within about 6 s, with
+      a log line and a Warning event. The finalizer is held, and the deleting arm has no time bound:
+      it held for 300 s with the vendor object unchanged.
+    - Removing the `krateo.io/external-create-pending` annotation while the CR is deleting released
+      it in 1 s and kept the vendor object.
+    - Inside a core-provider composition (core-provider 2.13.148): the parent read as failed while
+      the child was stuck. Deleting the parent showed `Ready=False/Deleting` with "waiting for N
+      managed child(ren)…". After the 5m grace the parent emitted `ChildTeardownAbandoned` and was
+      gone, and the child stayed held.
+  - **Known issue:** [a CR adopted or recovered with drift is updated on the next resync](#known-issue-unstructured-runtime149-drift-found-when-a-cr-is-adopted-or-recovered-is-applied-on-the-next-resync).
 - **New in 1.3.0 (1.1.0 to 1.3.0 in one step, chart 0.21.0; 1.2.0 was not pinned):** measured on a
   disposable GKE cluster on 2026-11-29/30, upgrading from 1.1.0 on chart 0.20.0, with released images
   only.
@@ -581,7 +629,7 @@ expect:
     Measured: none of the six kinds has a top-level spec field with its id's name, so the same six
     are flagged, and no other kind.
 - **New in 0.85.2 and 0.86.0:**
-  - **A stranded CR can now be deleted with a plain `kubectl delete`.** Measured with the `GitPush`
+  - **A stranded CR can now be deleted with a plain `kubectl delete` (0.86.0).** Measured with the `GitPush`
     case below, the same day on both versions: on 0.84.0 the delete was still waiting after 300 s
     and completed at once after `krateo.io/deletion-policy=orphan`; on 0.86.0 it completed in 1 s.
     The CR is released and whatever exists in Azure DevOps is kept, with the Warning Event
