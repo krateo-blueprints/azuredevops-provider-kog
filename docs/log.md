@@ -11,6 +11,34 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-11-30 — oasgen-provider 1.3.0 (observedGeneration written; startup grace-period line)
+
+- Pinned oasgen-provider 1.3.0, from 1.1.0 in one step (chart 0.21.0), measured on a disposable GKE
+  cluster with released images only (2026-11-29/30). This chart did not pin 1.2.0; 1.2.0 was not
+  measured end to end. `generatorBuild` 1.3.0-45407236 on 25 of 25 RestDefinitions, 0 `Updated
+  RestDefinition`, 0 provider restarts, 0 check-digest failures. Live suites 12/12, 194 checks, 0
+  failures; 0 refused status writes in 25 of 25 controller logs.
+- **`status.observedGeneration` (new in 1.3.0):** written once an observe finds the CR up to date;
+  absent on a CR that has never converged, which is correct. Present on all 16 kinds that had a
+  converged CR in the suites. Whether it catches up within two resyncs of a spec change could be
+  judged on only 2 CRs (`GitPush`), the only ones that lived that long after their last spec change;
+  it did on both.
+- **Startup (from 1.2.0):** every controller logs one `Create-recovery grace period` line with
+  `window=0s` and `zeroMeansRuntimeDefault=true` (25 of 25 logs). This chart sets no grace-period
+  value, so the runtime default applies.
+- Update-path prune Events (#972): 0 Events and 0 log lines over the suites (control OK, 1606
+  distinct Events read). `UnmodelledKeysPresent`: 20 announcements, each with its Event, on the same
+  12 CRs as on 1.1.0; 0 Events rejected by the API server.
+- Unchanged from 1.1.0, measured on 1.3.0: stranded `GitPush` (#119) deletes in 1 s; `validDuration`
+  720 and 90.5 no drift over 400 s (#922); `GitRepository` Ready median 18 s, max 19 s, n=3 (#648);
+  `ExistenceAnswerable` on exactly the six kinds (#867); `Group` findby guard (#789);
+  `CreateRefusedPersistently` (#846) and 4 of 4 recovered after a controller kill; 2 replicas 25 of
+  25 steady (#843). Lost create response on `Run`: 6 of 8 trials had a POST time out, 0 re-fired, 6
+  of 6 remedied by patching `status.id`.
+- Upstream, checked on GitHub 2026-11-30: oasgen-provider#901 and #648 open; unstructured-runtime#137
+  closed. The case-only `GitRepository` name known issue was measured on 1.1.0 and not re-measured on
+  1.3.0; tracked as oasgen-provider#1007 (open).
+
 ## 2026-11-29 — oasgen-provider 1.1.0 (update-path prune Events; nothing pruned on this chart)
 
 - Pinned oasgen-provider 1.1.0, from 1.0.0 (chart 0.20.0; the runs upgraded on chart 0.19.0), measured on disposable GKE clusters with
