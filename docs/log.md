@@ -11,6 +11,17 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-11-30 — Known issue added: a Feed deleted and re-applied with the same name
+
+- Known issue added to usage: deleting a `Feed` CR sends the feed to Azure DevOps' feed recycle bin,
+  which reserves its name. Re-applying the same name is refused with 409 and the CR stays at
+  `Ready=False/CreateOutcomeUnknown` (no upstream issue tracks this case yet). Waiting does not help: after the
+  old feed was purged, the CR stayed stuck for 7 minutes and attempted 0 creates. Measured on
+  oasgen-provider 1.3.0 (chart 0.21.0, run freuse1): purging the feed from the recycle bin (REST
+  DELETE, 204), then removing `krateo.io/external-create-pending`, gave `Ready=True` in 16 s with 1
+  new feed. Not measured: removing the annotation without purging, a plain delete of the stuck CR,
+  how long Azure DevOps keeps a deleted feed, the web UI purge.
+
 ## 2026-11-30 — oasgen-provider 1.3.0 (observedGeneration written; startup grace-period line)
 
 - Pinned oasgen-provider 1.3.0, from 1.1.0 in one step (chart 0.21.0), measured on a disposable GKE
