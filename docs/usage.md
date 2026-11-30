@@ -201,6 +201,54 @@ measured for this.
 **Not re-measured on oasgen-provider 1.3.0.** Treat it as still present. Tracked upstream as
 oasgen-provider#1007 (open on 2026-11-30).
 
+### Known issue: a Feed deleted and re-applied with the same name stays at CreateOutcomeUnknown
+
+Deleting a `Feed` CR deletes the feed in Azure DevOps. The feed goes to Azure DevOps' feed recycle
+bin, and the controller does not purge it. While the feed is in the recycle bin, Azure DevOps
+reserves its name. Re-applying a `Feed` CR with the same name:
+
+- the create is refused with HTTP 409;
+- within about 12 s the CR is at `Ready=False` with reason `CreateOutcomeUnknown` and the
+  `krateo.io/external-create-pending` annotation;
+- no new feed is created (exactly 1 create was attempted).
+
+The `Ready` message says the result is checked on every resync and clears by itself. **In this case
+waiting does not help.** Measured: after the old feed was purged from the recycle bin, the CR stayed
+at `CreateOutcomeUnknown` for 7 minutes (more than two 3-minute resyncs) and attempted 0 creates.
+According to the controller's source (the oasgen-provider maintainers' reading of
+unstructured-runtime v1.38.1, not measured here): for a kind with a `findby`, a lookup that matches
+nothing is not taken as proof of absence, so the path that would retry the create is never reached.
+This is the same stuck state as the
+[GitRepository case-only issue](#known-issue-a-gitrepository-name-that-differs-only-in-case-from-an-existing-repository)
+and the [network-error issue](#known-issue-a-create-interrupted-by-a-network-error-can-leave-a-cr-stuck),
+entered by a different route. No upstream issue tracks this case yet (checked 2026-11-30); it has been reported to the
+oasgen-provider maintainers.
+
+- **How to recognise it:** `Ready=False/CreateOutcomeUnknown` on a `Feed` whose name was used
+  before. The Feed controller's log has an ERROR line `Performing REST call` with op `Create` and
+  `err` `unexpected status: 409: invalid status code: 409`. Next to it is an INFO line `Vendor
+  rejected the request; its explanation follows and is deliberately NOT on the resource`, whose
+  `vendorResponse` carries Azure DevOps' message: "The feed name '<name>' is currently reserved
+  because a feed with that name was either recently renamed or is in the recycle bin." That text is
+  not on the CR. To read it (release name `ado`, as elsewhere in this page):
+  `kubectl -n <ns> logs deploy/ado-feed-controller | grep vendorResponse`.
+- **Fix, in this order:**
+  1. Permanently delete the old feed from the Azure DevOps feed recycle bin. Measured through the
+     REST API: `DELETE https://feeds.dev.azure.com/{organization}/{project}/_apis/packaging/feedrecyclebin/{feedId}?api-version=7.1`
+     returned 204, and the recycle bin no longer listed the feed. The Azure DevOps web UI also has a
+     feed recycle bin; that path was not measured.
+  2. Then remove the annotation from the CR:
+     `kubectl annotate feed <name> -n <ns> krateo.io/external-create-pending-`. Measured: the CR was
+     `Ready=True` 16 s later, with 1 new feed.
+- **To avoid it:** use a new feed name, or purge the old feed from the recycle bin before
+  re-applying the same name.
+
+Not measured: removing the annotation without purging first (expect the create to be refused again);
+a plain delete of the stuck `Feed` CR; how long Azure DevOps keeps a deleted feed in the recycle bin.
+
+Measured on 2026-11-30, oasgen-provider 1.3.0, chart 0.21.0, on a disposable GKE cluster (run
+freuse1). Other kinds were not measured for this.
+
 ### Fixed in 0.98.0: a refused create is checked for an existing object before it is retried
 
 Up to 0.97.0, in every oasgen-provider release its maintainers checked (0.80.0 to 0.96.0), a create
