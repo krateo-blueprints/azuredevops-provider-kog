@@ -1,7 +1,7 @@
 ---
 type: Usage
 title: azuredevops-provider-kog — usage
-description: How to install azuredevops-provider-kog on a cluster running oasgen-provider 1.1.0, provide the Azure DevOps PAT, know what the controller logs unredacted, and migrate from the unmigrated classic provider or legacy KOG chart.
+description: How to install azuredevops-provider-kog on a cluster running oasgen-provider 1.3.0, provide the Azure DevOps PAT, know what the controller logs unredacted, and migrate from the unmigrated classic provider or legacy KOG chart.
 resource: oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog
 tags: [krateo, kog, usage, install, migration]
 timestamp: 2026-11-07T00:00:00Z
@@ -11,8 +11,8 @@ timestamp: 2026-11-07T00:00:00Z
 
 ## Prerequisites
 
-- Kubernetes **>= 1.36** (required by the oasgen-provider 1.1.0 chart).
-- oasgen-provider **1.1.0**: install the `oasgen-provider-crds` chart, then `oasgen-provider`.
+- Kubernetes **>= 1.36** (required by the oasgen-provider 1.3.0 chart).
+- oasgen-provider **1.3.0**: install the `oasgen-provider-crds` chart, then `oasgen-provider`.
   [examples/dev-cluster](../examples/dev-cluster/README.md) has the commands.
 - An Azure DevOps PAT in a Secret. The PAT goes in the Configuration's basic-auth `password`.
 
@@ -20,7 +20,7 @@ timestamp: 2026-11-07T00:00:00Z
 
 ```sh
 helm install azuredevops-provider-kog oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog \
-  --version 0.20.0 --namespace krateo-system
+  --version 0.21.0 --namespace krateo-system
 ```
 
 Both charts are also in the krateo-blueprints helm index (`operators` channel), with the same bytes.
@@ -46,7 +46,7 @@ kubectl -n krateo-system create secret generic azuredevops-pat \
   --from-literal=username=kog --from-literal=token="$AZURE_DEVOPS_PAT"
 helm install azuredevops-provider-kog-config \
   oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
-  --version 0.20.0 --namespace krateo-system
+  --version 0.21.0 --namespace krateo-system
 ```
 
 Use a PAT scoped to one organization: global PATs stop working on 2026-12-01.
@@ -71,7 +71,7 @@ from at least 0.70.0), on the 15 kinds with a `findby`: `CheckApproval`, `CheckE
 `CheckRequiredTemplate`, `Environment`, `Feed`, `GitRepository`, `Group`, `Pipeline`, `PullRequest`,
 `Queue`, the four `ServiceEndpoint*` kinds and `TeamProject`. Reported upstream as
 oasgen-provider#901; not fixed in any release yet (present in 0.96.0, measured; still open in
-oasgen-provider 1.1.0, see "Where it stands upstream" below).
+oasgen-provider 1.3.0, see "Where it stands upstream" below).
 
 When a create request fails at the network level, with no HTTP status (for example `connection
 reset by peer`), the controller cannot tell whether Azure DevOps made the object. Before trying
@@ -99,8 +99,8 @@ waits with it.
   event in `kubectl get events`: the API server refuses the event because its message exceeds the
   1024-character limit (oasgen-provider#967). Recognise the state from the `Ready` condition
   (`Ready=False`, reason `CreateOutcomeUnknown`), not from events, and do not alert on an event.
-  oasgen-provider 1.1.0 shortens the existence-check message (#967); this chart has not yet
-  measured a stuck CR of a kind with a `findby` on 1.1.0.
+  oasgen-provider 1.1.0 shortens the existence-check message (#967, still open on 2026-11-30); this
+  chart has not yet measured a stuck CR of a kind with a `findby` on 1.1.0 or 1.3.0.
 - **Measured on 0.96.0** (2026-11-25, one controller pod, no restart): the same refused
   `GitRepository`, 33 minutes after its first refusal, had one retry reset (`read: connection reset
   by peer`) and has read `Ready=False/CreateOutcomeUnknown` since, with its `lastTransitionTime`
@@ -111,12 +111,14 @@ waits with it.
 - **Not measured:** a create Azure DevOps would accept, interrupted naturally. A CR put into that
   state by hand (below) behaves the same way.
 
-**Where it stands upstream (oasgen-provider 1.1.0):** the issue is still open.
+**Where it stands upstream (oasgen-provider 1.3.0):** the issue is still open.
 
-- The fix is held upstream on unstructured-runtime#137.
-- A clearer report for this stuck state is being designed in unstructured-runtime#140.
-- `GitRepository` cannot use oasgen's opt-in `absenceIsAuthoritative` (#987), because Azure DevOps
-  lets a repository be renamed and the lookup matches on `name`.
+- oasgen-provider#901 was open on 2026-11-30 (checked on GitHub). Earlier text said its fix was held
+  on unstructured-runtime#137; that issue is now closed. This chart has not measured whether 1.3.0
+  changes the stuck state.
+- unstructured-runtime#140 (a clearer report on the CR for this state) was open on 2026-11-30.
+- `GitRepository` cannot use oasgen's opt-in `absenceIsAuthoritative` (#987), because Azure DevOps lets a repository
+  be renamed and the lookup matches on `name`.
 
 **How to recognise it:** `Ready=False` with reason `CreateOutcomeUnknown`, and a message that
 contains `findby listed successfully but no item matched`. The CR's
@@ -196,6 +198,9 @@ Measured on 2026-11-29, oasgen-provider 1.1.0, chart 0.19.0 and 0.20.0, disposab
 `kog-e2e` objects only, every teardown verified clean. The other kinds with a `findby` were not
 measured for this.
 
+**Not re-measured on oasgen-provider 1.3.0.** Treat it as still present. Tracked upstream as
+oasgen-provider#1007 (open on 2026-11-30).
+
 ### Fixed in 0.98.0: a refused create is checked for an existing object before it is retried
 
 Up to 0.97.0, in every oasgen-provider release its maintainers checked (0.80.0 to 0.96.0), a create
@@ -261,18 +266,18 @@ Azure DevOps took a CR from `CreateRefusedPersistently` back to `Creating` with 
 `lastTransitionTime`. "Cannot observe external resource" in the controller log shows when a read
 failed.
 
-### Upgrading oasgen-provider to 1.1.0
+### Upgrading oasgen-provider to 1.3.0
 
 Upgrade the `oasgen-provider-crds` chart first, then `oasgen-provider`, with a plain
 `helm upgrade` (no `--reset-values`, or your `rdc.env` settings are dropped). Both steps were
 measured on disposable GKE clusters with this chart's 25 kinds: 0.57.0 to 0.61.0, 0.61.0 to 0.62.0
-(2026-11-12), 0.62.0 to 0.63.1 and 0.63.1 to 0.64.0 (2026-11-13), 0.64.0 to 0.65.0 and 0.65.0 to 0.66.0 (2026-11-14), 0.66.0 to 0.68.0, 0.66.0 to 0.69.0 and 0.69.0 to 0.71.0 (2026-11-15), 0.71.0 to 0.72.0 and 0.72.0 to 0.73.0 (2026-11-16), 0.73.0 to 0.74.0 and 0.73.0 to 0.76.0 in one step (2026-11-17), 0.76.0 to 0.84.0 in one step (2026-11-21), 0.84.0 to 0.85.2, 0.84.0 to 0.86.0, 0.86.0 to 0.87.0, 0.87.0 to 0.89.0 and 0.87.0 to 0.90.0 (2026-11-22), 0.90.0 to 0.91.1 (2026-11-23), and 0.91.1 to 0.94.0 and 0.91.1 to 0.96.0 in one step (2026-11-25), and 0.96.0 to 1.0.0 in one step (2026-11-28), and 1.0.0 to 1.1.0 twice (2026-11-29).
-Install oasgen-provider 1.1.0 first, then this chart (0.20.0).
+(2026-11-12), 0.62.0 to 0.63.1 and 0.63.1 to 0.64.0 (2026-11-13), 0.64.0 to 0.65.0 and 0.65.0 to 0.66.0 (2026-11-14), 0.66.0 to 0.68.0, 0.66.0 to 0.69.0 and 0.69.0 to 0.71.0 (2026-11-15), 0.71.0 to 0.72.0 and 0.72.0 to 0.73.0 (2026-11-16), 0.73.0 to 0.74.0 and 0.73.0 to 0.76.0 in one step (2026-11-17), 0.76.0 to 0.84.0 in one step (2026-11-21), 0.84.0 to 0.85.2, 0.84.0 to 0.86.0, 0.86.0 to 0.87.0, 0.87.0 to 0.89.0 and 0.87.0 to 0.90.0 (2026-11-22), 0.90.0 to 0.91.1 (2026-11-23), and 0.91.1 to 0.94.0 and 0.91.1 to 0.96.0 in one step (2026-11-25), and 0.96.0 to 1.0.0 in one step (2026-11-28), and 1.0.0 to 1.1.0 twice (2026-11-29), and 1.1.0 to 1.3.0 in one step (2026-11-29/30).
+Install oasgen-provider 1.3.0 first, then this chart (0.21.0). This chart did not pin 1.2.0: the upgrade goes from 1.1.0 straight to 1.3.0, and 1.2.0 was not measured end to end.
 Larger jumps were not run on
 their own. What to
 expect:
 
-- Every RestDefinition is regenerated (`status.generatorBuild` becomes `1.1.0-b932c9bd…`, stamped on 25 of 25) with no
+- Every RestDefinition is regenerated (`status.generatorBuild` becomes `1.3.0-45407236…`, stamped on 25 of 25) with no
   reconciler error and no provider restart. The status-update conflict 0.57.0 logs once per
   RestDefinition after an upgrade (oasgen-provider#579) is gone.
 - **Every generated controller rolls once**, because its image moves to the new
@@ -369,6 +374,38 @@ expect:
   Measured by rendering the 0.84.0 chart with `--set rdc.metrics.port=8080`. At the default of 0 the
   block is not rendered and 0.84.0 works. On 0.80.0 and earlier the chart refuses the value. On
   0.86.0 and later the same render parses, with the `metrics` port alongside `http` and `health`.
+- **New in 1.3.0 (1.1.0 to 1.3.0 in one step, chart 0.21.0; 1.2.0 was not pinned):** measured on a
+  disposable GKE cluster on 2026-11-29/30, upgrading from 1.1.0 on chart 0.20.0, with released images
+  only.
+  - **Upgrade:** `status.generatorBuild` is `1.3.0-45407236` on 25 of 25 RestDefinitions, 0
+    `Updated RestDefinition` after the build check, 0 provider restarts, 0 check-digest failures.
+    Live suites 12/12, 194 checks, 0 failures. 0 refused status writes in 25 of 25 controller logs.
+  - **New startup line (from 1.2.0):** every controller logs one `Create-recovery grace period` line
+    with `window=0s` and `zeroMeansRuntimeDefault=true`, seen in 25 of 25 logs. Its `Starting.` line
+    carries resyncInterval 3m, minErrorRetryInterval 1s, maxErrorRetryInterval 90s, maxErrorRetry 5.
+    This chart sets no grace-period value, so the runtime default applies.
+  - **New in 1.3.0: `status.observedGeneration`.** It is written on the CR once an observe finds it
+    up to date, so `observedGeneration == metadata.generation` means the controller has seen the
+    latest spec. It is absent on a CR that has never converged (for example `Ready=False` since
+    creation); that absence is correct, not a bug. It was present on every one of the 16 kinds that
+    had a converged CR in the suites. Whether it catches up within two resyncs of a spec change could
+    be judged on only 2 CRs (`GitPush`), the only ones that lived that long after their last spec
+    change; it did on both.
+  - **Update-path prune Events (#972):** 0 `UpdateBodyPruned` or `UpdateBodyObjectEmptied` Events
+    and 0 log lines over the suites (control OK, 1606 distinct Events read).
+  - **`UnmodelledKeysPresent` Warning:** 20 announcements, each with its Event, on the same 12 CRs as
+    on 1.1.0. 0 Events were rejected by the API server.
+  - **Unchanged from 1.1.0 (measured on 1.3.0):** a stranded `GitPush` (#119) deletes in 1 s and
+    writes nothing; `PolicyBuildValidation` `validDuration` 720 and 90.5 show no drift over 400 s
+    (#922); a new `GitRepository` Ready median 18 s, max 19 s, n=3 (#648); `ExistenceAnswerable`
+    flags exactly `CheckTask`, `GitPush`, `PolicyBuildValidation`, `PolicyRequiredReviewers`,
+    `PolicyStatus` and `Run` (#867); the `Group` findby guard blocks two or more matches (#789); a
+    refused `GitRepository` create reaches `CreateRefusedPersistently` (#846) and a controller kill
+    during it recovers (4 of 4 trials); 2 replicas: 25 of 25 steady, both Ready (#843); the
+    lost-create-response arm on `Run`: 6 of 8 trials had a POST time out, 0 creates re-fired, 6 of 6
+    remedied by patching `status.id` (table below).
+  - **Still open:** the [network-error known issue](#known-issue-a-create-interrupted-by-a-network-error-can-leave-a-cr-stuck)
+    (#901); the case-only `GitRepository` name issue was not re-measured on 1.3.0.
 - **New in 1.1.0 (1.0.0 to 1.1.0, chart 0.20.0):** measured on disposable GKE clusters on
   2026-11-29 (runs 102 and 103b, upgrading on chart 0.19.0), with released artifacts only (every
   teardown verified clean).
@@ -634,7 +671,7 @@ expect:
   recorded the create as failed and sent the same POST again. On kinds where Azure DevOps accepts an
   identical create (`Run`, `PolicyStatus`, `CheckTask`, measured), that left extra objects, and the CR
   tracked only the last.
-  - **Measured on `Run`** (2026-11-16, 2026-11-21 for 0.84.0, 2026-11-22 for 0.86.0 and 0.87.0, 2026-11-23 for 0.90.0, 2026-11-24 for 0.91.1, 2026-11-26 for 0.96.0, 2026-11-28 for 1.0.0, and 2026-11-29 for 1.1.0; disposable GKE clusters). The controller's request timeout was
+  - **Measured on `Run`** (2026-11-16, 2026-11-21 for 0.84.0, 2026-11-22 for 0.86.0 and 0.87.0, 2026-11-23 for 0.90.0, 2026-11-24 for 0.91.1, 2026-11-26 for 0.96.0, 2026-11-28 for 1.0.0, 2026-11-29 for 1.1.0, and 2026-11-29/30 for 1.3.0; disposable GKE clusters). The controller's request timeout was
     set to the median POST latency, so roughly half the creates were cut:
 
     | oasgen-provider | Trials where a POST timed out | Re-sent | Runs for one CR |
@@ -650,6 +687,7 @@ expect:
     | 0.96.0 | 7 | 0 | 1, 1, 1, 1, 1, 1, 1 |
     | 1.0.0 | 0 (of 8 trials) | n/a | 1, 1, 1, 1, 1, 1, 1, 1 |
     | 1.1.0 | 4 (of 8 trials) | 0 | 1, 1, 1, 1, 1, 1, 1, 1 |
+    | 1.3.0 | 6 (of 8 trials) | 0 | 1, 1, 1, 1, 1, 1, 1, 1 |
 
     On 1.0.0 each of the 8 trials created exactly 1 run, but none of the 8 POSTs was actually cut by
     the shortened timeout, so this run adds no lost-response evidence beyond 0.96.0 (7 of 7 not
@@ -658,6 +696,9 @@ expect:
     On 1.1.0 (lr102, its own cluster after run 102), 4 of the 8 POSTs were cut and none was re-sent;
     every trial left exactly 1 run. The 3 CRs that stayed at
     `CreateOutcomeUnknown` were cleared by writing `status.id`.
+
+    On 1.3.0, 6 of the 8 POSTs were cut and none was re-sent; every trial left exactly 1 run. The 6
+    CRs at `CreateOutcomeUnknown` were each remedied by patching `status.id`.
 
     Controls: a trial at the default timeout, and every trial whose POST did not time out, left exactly
     one run. 0.73.0 has the same create path as 0.74.0 and was not measured separately.
