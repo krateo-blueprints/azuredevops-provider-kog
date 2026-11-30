@@ -34,9 +34,9 @@ Curated history; release notes live in GitHub Releases.
   with its Event, and no re-announce on the carried-over CR. `UnmodelledKeysReplayed`: 0, because no
   kind in this chart declares update-verb `partialFields`. Event clamp marker `[truncated`: 0 hits
   over 1612 distinct Events. #972 prune events 0. `observedGeneration` PASS.
-- LR105: <to be filled by coordinator>
-- New 1.4.0 behaviour for a stranded CR (runs s140a and s140d on 1.4.0): a CR stranded at
-  `CreateOutcomeUnknown` escalates after the 15m bound (measured 105 s after `pendingSince` plus the
+- Lost create response on `Run` (lr105, its own cluster after run 105, oasgen-provider 1.4.0): 6 of 8 trials had a POST time out, 0 re-fired, and every trial left exactly 1 run. The 6 triggered CRs stayed at `Ready=False/CreateOutcomeUnknown` (Synced: "…and never will…") and did not escalate: 28.5 to 36 min after `krateo.io/external-create-pending`, with the default bound, none showed `CreateOutcomeUnresolved` and the controller logged no escalation. Writing `status.id` cleared 6 of 6 (`Ready=True` after 2m52s to 2m57s, 0 more runs). Same shape as lr104 on 1.3.0.
+- New 1.4.0 behaviour for a stranded CR (runs s140a and s140d on 1.4.0): a `GitRepository` (a kind with a `findby`)
+  stranded at `CreateOutcomeUnknown` escalates after the 15m bound (measured 105 s after `pendingSince` plus the
   bound, within one 180 s resync), moves to `Ready=False/CreateOutcomeUnresolved` with a Warning event, and stayed
   there for the 300 s observed. Deleting a stranded CR
   gives `Ready=False/DeletionWaitsOnCreateOutcome` within about 6 s, with a log line and a Warning
