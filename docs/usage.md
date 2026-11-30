@@ -459,7 +459,7 @@ expect:
     s140d):**
     - After the 15m bound a `GitRepository` (a kind with a `findby`) escalates. Measured 105 s after `pendingSince` plus the bound,
       within one 180 s resync. It moves to `Ready=False/CreateOutcomeUnresolved`, gets a Warning event, and stayed there for the 300 s observed.
-    - **Not on `Run`:** the escalation was measured on `GitRepository`, a kind with a `findby`. On `Run`, whose existence check can never answer, 6 of 6 CRs stuck by a lost create response stayed at `CreateOutcomeUnknown` for 28.5 to 36 min with no escalation (lr105). Recover them by writing `status.id`, as before.
+    - **Not on `Run`:** the escalation was measured on `GitRepository`, a kind with a `findby`. On `Run`, whose existence check can never answer, 6 of 6 CRs stuck by a lost create response stayed at `CreateOutcomeUnknown` for 28.5 to 36 min with no escalation (lr105). This is by design, not a missing escalation: according to the controller's source (the oasgen-provider maintainers' reading of unstructured-runtime v1.38.1), a CR whose existence check can never answer keeps `CreateOutcomeUnknown` with "never will", the stronger statement, and is never moved to the time-bounded `CreateOutcomeUnresolved`. Recover them by writing `status.id`, as before.
     - Deleting a stranded CR gives `Ready=False/DeletionWaitsOnCreateOutcome` within about 6 s, with
       a log line and a Warning event. The finalizer is held, and the deleting arm has no time bound:
       it held for 300 s with the vendor object unchanged.
