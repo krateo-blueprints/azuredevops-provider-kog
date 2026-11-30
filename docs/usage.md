@@ -71,7 +71,7 @@ from at least 0.70.0), on the 15 kinds with a `findby`: `CheckApproval`, `CheckE
 `CheckRequiredTemplate`, `Environment`, `Feed`, `GitRepository`, `Group`, `Pipeline`, `PullRequest`,
 `Queue`, the four `ServiceEndpoint*` kinds and `TeamProject`. Reported upstream as
 oasgen-provider#901; not fixed in any release yet (present in 0.96.0, measured; still open in
-oasgen-provider 1.3.0, see "Where it stands upstream" below).
+oasgen-provider 1.4.0, see "Where it stands upstream" below).
 
 When a create request fails at the network level, with no HTTP status (for example `connection
 reset by peer`), the controller cannot tell whether Azure DevOps made the object. Before trying
@@ -111,12 +111,18 @@ waits with it.
 - **Not measured:** a create Azure DevOps would accept, interrupted naturally. A CR put into that
   state by hand (below) behaves the same way.
 
-**Where it stands upstream (oasgen-provider 1.3.0):** the issue is still open.
+**Where it stands upstream (oasgen-provider 1.4.0):** the issue is still open.
 
 - oasgen-provider#901 was open on 2026-11-30 (checked on GitHub). Earlier text said its fix was held
   on unstructured-runtime#137; that issue is now closed. This chart has not measured whether 1.3.0
   changes the stuck state.
 - unstructured-runtime#140 (a clearer report on the CR for this state) was open on 2026-11-30.
+  oasgen-provider 1.4.0 already changes what the CR shows in this state. Measured on 1.4.0 with a
+  `GitRepository` stranded at `CreateOutcomeUnknown` by a case-variant name, not by a network error
+  (runs s140a and s140d): after the 15m bound it moves to `Ready=False/CreateOutcomeUnresolved` with
+  a Warning event; a delete shows `Ready=False/DeletionWaitsOnCreateOutcome` and waits with no time
+  bound; removing `krateo.io/external-create-pending` while it is deleting releases it in 1 s. The
+  network-error path itself was not re-measured on 1.4.0.
 - `GitRepository` cannot use oasgen's opt-in `absenceIsAuthoritative` (#987), because Azure DevOps lets a repository
   be renamed and the lookup matches on `name`.
 
@@ -256,8 +262,8 @@ that pass is not followed by an immediate Update. The change is applied on the n
 delay is bounded by one `resyncInterval` (180 s by default). It is a latency defect, not a strand:
 the change is applied, later.
 
-- **Measured:** 103.2 s in one run (C2; the origin is attributed by the work item's `queuedAt`). Other
-  runs and kinds: not measured.
+- **Measured:** 103.2 s in one run (run s140c: an `Environment` adopted on oasgen-provider 1.4.0; the Update came on the next resync, identified by its work item's `queuedAt`).
+  Other runs and kinds: not measured.
 - **Upstream:** unstructured-runtime#149, open, with no fix in progress.
   <https://github.com/krateo-platformops/unstructured-runtime/issues/149>
 
@@ -337,7 +343,7 @@ Larger jumps were not run on
 their own. What to
 expect:
 
-- Every RestDefinition is regenerated (on 1.3.0 `status.generatorBuild` became `1.3.0-45407236…`, stamped on 25 of 25; the 1.4.0 build string was not recorded here) with no
+- Every RestDefinition is regenerated (`status.generatorBuild` becomes `1.4.0-ca6f9031…`, stamped on 25 of 25 in run 105) with no
   reconciler error and no provider restart. The status-update conflict 0.57.0 logs once per
   RestDefinition after an upgrade (oasgen-provider#579) is gone.
 - **Every generated controller rolls once**, because its image moves to the new
@@ -451,7 +457,7 @@ expect:
   - **New in 1.4.0, a CR stranded at `CreateOutcomeUnknown` (measured on 1.4.0, runs s140a and
     s140d):**
     - After the 15m bound the CR escalates. Measured 105 s after `pendingSince` plus the bound,
-      within one 180 s resync. It gets a Warning event and stays Unresolved.
+      within one 180 s resync. It moves to `Ready=False/CreateOutcomeUnresolved`, gets a Warning event, and stayed there for the 300 s observed.
     - Deleting a stranded CR gives `Ready=False/DeletionWaitsOnCreateOutcome` within about 6 s, with
       a log line and a Warning event. The finalizer is held, and the deleting arm has no time bound:
       it held for 300 s with the vendor object unchanged.

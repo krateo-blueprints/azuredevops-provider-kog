@@ -37,7 +37,8 @@ Curated history; release notes live in GitHub Releases.
 - LR105: <to be filled by coordinator>
 - New 1.4.0 behaviour for a stranded CR (runs s140a and s140d on 1.4.0): a CR stranded at
   `CreateOutcomeUnknown` escalates after the 15m bound (measured 105 s after `pendingSince` plus the
-  bound, within one 180 s resync), gets a Warning event and stays Unresolved. Deleting a stranded CR
+  bound, within one 180 s resync), moves to `Ready=False/CreateOutcomeUnresolved` with a Warning event, and stayed
+  there for the 300 s observed. Deleting a stranded CR
   gives `Ready=False/DeletionWaitsOnCreateOutcome` within about 6 s, with a log line and a Warning
   event; the finalizer is held and the deleting arm has no time bound (held 300 s, vendor object
   unchanged). Removing `krateo.io/external-create-pending` while deleting released the CR in 1 s and
@@ -48,7 +49,7 @@ Curated history; release notes live in GitHub Releases.
 - New known issue, unstructured-runtime#149 (open, no fix in progress): when a CR is adopted or
   recovered and that pass is dispatched as Observe, drift found in it is not followed by an
   immediate Update; it is applied on the next resync, so the delay is bounded by one
-  `resyncInterval` (180 s by default). A latency defect, not a strand. 103.2 s in one run (C2).
+  `resyncInterval` (180 s by default). A latency defect, not a strand. 103.2 s in one run (run s140c: an `Environment` adopted on oasgen-provider 1.4.0; the Update came on the next resync, identified by its work item's `queuedAt`).
 - Docs correction: in usage, "a stranded CR can now be deleted with a plain `kubectl delete`" is now
   scoped to 0.86.0. 0.85.2 was never measured for this, and upstream's per-tag count shows the marking
   first appears in 0.86.0.
