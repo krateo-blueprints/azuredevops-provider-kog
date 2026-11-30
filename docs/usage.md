@@ -221,8 +221,8 @@ nothing is not taken as proof of absence, so the path that would retry the creat
 This is the same stuck state as the
 [GitRepository case-only issue](#known-issue-a-gitrepository-name-that-differs-only-in-case-from-an-existing-repository)
 and the [network-error issue](#known-issue-a-create-interrupted-by-a-network-error-can-leave-a-cr-stuck),
-entered by a different route. No upstream issue tracks this case yet (checked 2026-11-30); it has been reported to the
-oasgen-provider maintainers.
+entered by a different route. Tracked upstream as oasgen-provider#1013 (open on 2026-11-30): the controller classifies a
+409 from its status code alone, and the vendor's explanation, which says the name is reserved, is logged but not used.
 
 - **How to recognise it:** `Ready=False/CreateOutcomeUnknown` on a `Feed` whose name was used
   before. The Feed controller's log has an ERROR line `Performing REST call` with op `Create` and
