@@ -245,11 +245,11 @@ DevOps keeps a deleted feed was not measured.
 
 **Retry cadence while the name is reserved.** On EVERY resync the controller sends a burst of 6
 POSTs (backoff about 1, 2, 4, 8 and 16 s), so about 6 per 180 s resync per CR: 24 POSTs in about 7
-minutes. Each is refused; none creates anything. Put another way: while a name stays reserved, about 6
-creates per 180 s resync (about 2 per minute per CR), indefinitely; tracked upstream as
+minutes. Each is refused; none creates anything. This continues for as long as the name stays
+reserved (about 2 per minute per CR). Tracked upstream as
 [oasgen-provider#768](https://github.com/krateo-platformops/oasgen-provider/issues/768), which
-measured the same shape against a 422. It is not fixed here: the retry budget is per queued event,
-and every resync queues a new one.
+measured the same shape against a 422; not fixed in this release. According to the maintainers'
+reading of the runtime, the retry budget is per queued event and every resync queues a new one.
 
 **The field needs oasgen-provider >= 1.6.0.** Older generated CRDs silently drop `conflictNotCreated`
 from the RestDefinition, so on an older oasgen-provider the CR stays at `CreateOutcomeUnknown` as
