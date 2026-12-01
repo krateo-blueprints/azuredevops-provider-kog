@@ -26,7 +26,7 @@ on:
 
 jobs:
   release-notes:
-    uses: krateo-platformops/.github/.github/workflows/release-notes.yaml@655678d139cfbb96ba9141433799ccf0aff42004 # 3.4.0
+    uses: krateo-platformops/.github/.github/workflows/release-notes.yaml@7d2ef8b62058b02a81ced0f09dc3da4e1e8a893b # 3.4.1
     permissions:
       contents: write # the release body; no commit is made to this repo
       id-token: write # vestigial upstream, but the reusable still declares it and a caller must grant at least what the callee requests
