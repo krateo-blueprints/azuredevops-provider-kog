@@ -40,6 +40,7 @@ spec:
         method: GET
         path: /{organization}/{project}/_apis/git/repositories
         itemsPath: value
+        identifierComparison: caseFold
       - action: create
         method: POST
         path: /{organization}/{project}/_apis/git/repositories
