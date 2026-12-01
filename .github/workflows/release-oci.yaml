@@ -116,7 +116,7 @@ jobs:
   # release (pushed by this run, or already published with identical contents, so a re-run finishes a release
   # whose index step failed), and indexes those bytes through publish-chart (PUBLISHING.md rule 1). `index_channel: operators`:
   # neither chart ships a CompositionDefinition, and the publisher refuses a non-blueprint in `blueprints`.
-  # Pinned by full commit SHA: it receives CHARTS_PUBLISH_TOKEN, an org-wide write token. Dependabot keeps it
+  # Pinned by full commit SHA: it receives PACKAGES_TOKEN, an org-wide write token. Dependabot keeps it
   # current. A manual run defaults to dry_run (build and check everything, push nothing).
   release-oci:
     needs: preflight
@@ -131,4 +131,4 @@ jobs:
       index_channel: operators
       dry_run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
     secrets:
-      charts_publish_token: ${{ secrets.CHARTS_PUBLISH_TOKEN }}
+      charts_publish_token: ${{ secrets.PACKAGES_TOKEN }}
