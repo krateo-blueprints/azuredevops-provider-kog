@@ -11,6 +11,39 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-02 — oasgen-provider 1.8.1 (chart 0.24.0)
+
+- Pinned oasgen-provider 1.8.1 (tag `28b23023`), from 1.6.0. 1.8.0 was skipped.
+- Release verified two ways: harness `check-artifacts.sh 1.8.1` GREEN 5/5 (controls: a
+  never-published package answers 404; 1.8.0 GREEN), and oasgen-provider's own sweep (tag CI 30/0,
+  release runs with jobs, appVersion 1.8.1, both images amd64+arm64).
+- Run 108 (upgrade 1.6.0 to 1.8.1 on chart 0.23.0, GKE, 2026-12-01): live suites 12/12, 194 checks;
+  `generatorBuild` `1.8.1-28b23023…` on 25 of 25; teardown verified clean. Probes P648, P846R and
+  P843: as registered.
+- `observedGeneration` lag: NOT MEASURED in runs 107 and 108. The suites' `GitPush` CRs now live
+  less than the 420 s the check needs; a dedicated probe is PENDING.
+- Spec edits a kind cannot apply (oasgen-provider#1050, fixed by #1055 and #1061):
+  - Run d1055 (1.8.1, `Queue`): `spec.authorizePipelines` edited after the baseline gave
+    `Ready=False`/`SpecChangeNoUpdateVerb`, message "spec.authorizePipelines changed at generation 2
+    but this kind declares no update verb; revert the change or declare one in the RestDefinition".
+    First seen 2 s after the edit, stable for 111 samples. `Synced=True` throughout; 0 vendor
+    updates. `observedGeneration` stayed 1 while the edit was unapplied (1.8.0 had stamped 2). The
+    revert cleared it in 7 s (`observedGeneration` 3).
+  - Run a1055 (edit made on 1.8.0, then upgraded in place to 1.8.1): the dropped edit became the
+    baseline silently (0 of 124 samples). Reverting it then reported `SpecChangeNoUpdateVerb` within
+    4 s. So an edit dropped before the upgrade is not reported.
+- Post-write confirmation: since 1.8.0 an Observe runs about 5 s after each write. Runs 107 and 108:
+  29 of 29 and 31 of 31 confirmations of real writes were already up to date. The one not-converged
+  confirmation per run was the suite's deliberate out-of-band `CreateTag` drift on
+  `RepositoryPermission`. On 1.8.1 it read "(checked after an update was issued and the difference
+  has not converged yet; this check is not counted (drift check 0 of 5 stands))", and the drift was
+  corrected at the next resync (#1057).
+- Generator warnings: 53 on both 1.6.0 and 1.8.1, identical sets. The "findby can never match"
+  warning (#483) is on 6 kinds. Run 108 adopted live with no duplicate on 5 of them (`Pipeline`,
+  `CheckApproval`, `CheckExclusiveLock`, `Feed`, `Group`); `CheckRequiredTemplate` adoption is
+  UNMEASURED.
+- PENDING: lost create response on `Run` (lr108), caseFold (cf4), strand140 (s140f), Feed reuse (fr6).
+
 ## 2026-12-01 — oasgen-provider 1.6.0 (chart 0.23.0: Feed `conflictNotCreated`, `caseFold` on findby)
 
 - Pinned oasgen-provider 1.6.0, from 1.4.0 (chart 0.23.0; the upgrade run was on chart 0.22.0). 1.6.0

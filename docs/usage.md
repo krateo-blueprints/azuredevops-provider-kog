@@ -33,11 +33,12 @@ kubectl get restdefinitions -n krateo-system -o wide
 Generation warnings appear on each RestDefinition as `status.schemaWarnings` (and in the
 oasgen-provider log as `Schema generation warning`). The field is omitted when a render produced
 none, so read it together with `status.generatorBuild`: a build at the expected version plus no
-`schemaWarnings` means "rendered, no warnings". Two warnings are expected and harmless. One says
-a path parameter "is omitted from the generated spec because verb get supplies it"
-(oasgen-provider#497 tracks the "generation error:" wording). The other says `Pipeline`'s findby
-identifiers "can never match"; that is a false positive, because they arrive via `allOf` and
-adoption by name and path works.
+`schemaWarnings` means "rendered, no warnings". The 1.6.0 and 1.8.1 render both print 53 warnings
+(identical sets), expected and harmless. Most say a path or query parameter "is omitted from the
+generated spec because verb get supplies it" (oasgen-provider#497 tracks the "generation error:"
+wording). The others are the findby "can never match" false positive (oasgen-provider#483) on 6
+kinds (`CheckApproval`, `CheckExclusiveLock`, `CheckRequiredTemplate`, `Feed`, `Group`, `Pipeline`),
+5 of which adopt live (run 108); `CheckRequiredTemplate` adoption is UNMEASURED.
 
 Then provide credentials and the Configurations:
 
@@ -342,7 +343,30 @@ Azure DevOps took a CR from `CreateRefusedPersistently` back to `Creating` with 
 `lastTransitionTime`. "Cannot observe external resource" in the controller log shows when a read
 failed.
 
-<!-- TODO(coordinator): 0.24.0 measured notes -->
+### Upgrading oasgen-provider to 1.8.1
+
+Upgrade in the order the harness uses: `helm upgrade` `oasgen-provider-crds` to 1.8.1, then
+`oasgen-provider` to 1.8.1. The 1.6.0 to 1.8.1 upgrade was measured on chart 0.23.0 (run 108: live
+suites 12/12, 194 checks; `generatorBuild` `1.8.1-28b23023…` on 25 of 25). What to do and expect:
+
+- **Switch alerts from `CreateOutcomeUnknown` to `CreateOutcomeUnanswerable`** for `CheckTask`,
+  `GitPush`, `PolicyBuildValidation`, `PolicyRequiredReviewers`, `PolicyStatus` and `Run`. It is
+  `Ready=False`, never escalates, and replaces `CreateOutcomeUnknown` on those kinds from 1.8.0.
+  `findby` kinds keep `CreateOutcomeUnknown`, then `CreateOutcomeUnresolved` after 15 min.
+- **`SpecChangeNoUpdateVerb` and `SpecChangeOutsideCompareScope`** (`Ready=False`, `Synced` stays
+  `True`) mean a spec edit the kind cannot apply: no update verb is declared, or the field is outside
+  the kind's `compareScope`. Nothing is sent to Azure DevOps (run d1055: 0 vendor updates). The
+  remedy is to revert the edit (cleared in 7 s in run d1055), or to change the kind in the
+  RestDefinition. On `Queue`, `spec.authorizePipelines` edited after creation is the measured case.
+- **An edit dropped before the upgrade is not reported.** An edit made on 1.8.0 and then upgraded in
+  place to 1.8.1 became the baseline silently (run a1055, 0 of 124 samples); reverting it afterwards
+  did report `SpecChangeNoUpdateVerb` within 4 s.
+- **`observedGeneration` lags `generation` while an edit is unapplied** (it stayed 1 at generation 2
+  in run d1055, where 1.8.0 had stamped 2). Do not read a lag as a stuck controller.
+- Not measured here: `SpecChangeOutsideCompareScope` on an `updatable` kind, `DeleteNotDeclared`, the
+  `DriftNotConverging` event, and the `observedGeneration` lag on long-lived `GitPush` CRs (see the
+  log, 2026-12-02).
+
 
 ### Upgrading oasgen-provider to 1.6.0
 
