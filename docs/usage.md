@@ -362,9 +362,9 @@ suites 12/12, 194 checks; `generatorBuild` `1.8.1-28b23023…` on 25 of 25). Wha
   place to 1.8.1 became the baseline silently (run a1055, 0 of 124 samples); reverting it afterwards
   did report `SpecChangeNoUpdateVerb` within 4 s.
 - **`observedGeneration` lags `generation` while an edit is unapplied** (it stayed 1 at generation 2
-  in run d1055, where 1.8.0 had stamped 2). Do not read a lag as a stuck controller.
+  in run d1055, where 1.8.0 had stamped 2). Check `Ready`'s reason for `SpecChange*` before reading the lag as a stuck controller.
 - Not measured here: `SpecChangeOutsideCompareScope` on an `updatable` kind, `DeleteNotDeclared`, the
-  `DriftNotConverging` event, and the `observedGeneration` lag on long-lived `GitPush` CRs (see the
+  `DriftNotConverging` event, and the `observedGeneration` lag check (PENDING: a dedicated probe; see the
   log, 2026-12-02).
 
 
