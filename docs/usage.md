@@ -1,7 +1,7 @@
 ---
 type: Usage
 title: azuredevops-provider-kog — usage
-description: How to install azuredevops-provider-kog on a cluster running oasgen-provider 1.4.0, provide the Azure DevOps PAT, know what the controller logs unredacted, and migrate from the unmigrated classic provider or legacy KOG chart.
+description: How to install azuredevops-provider-kog on a cluster running oasgen-provider 1.6.0, provide the Azure DevOps PAT, know what the controller logs unredacted, and migrate from the unmigrated classic provider or legacy KOG chart.
 resource: oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog
 tags: [krateo, kog, usage, install, migration]
 timestamp: 2026-11-07T00:00:00Z
@@ -122,7 +122,9 @@ waits with it.
   (runs s140a and s140d): after the 15m bound it moves to `Ready=False/CreateOutcomeUnresolved` with
   a Warning event; a delete shows `Ready=False/DeletionWaitsOnCreateOutcome` and waits with no time
   bound; removing `krateo.io/external-create-pending` while it is deleting releases it in 1 s. The
-  network-error path itself was not re-measured on 1.4.0.
+  network-error path itself was not re-measured on 1.4.0. For a case-variant name on `GitRepository`,
+  `Environment` and `Feed`, chart 0.23.0 no longer strands the CR: it adopts the object (see
+  [caseFold](#fixed-in-0230-casefold-adopts-a-case-variant-name)).
 - `GitRepository` cannot use oasgen's opt-in `absenceIsAuthoritative` (#987), because Azure DevOps lets a repository
   be renamed and the lookup matches on `name`.
 
@@ -162,98 +164,106 @@ versions, a `CheckApproval` or `CheckRequiredTemplate` CR deleted right after it
 Azure DevOps holds another check with the same type and resource, can delete that other check. No
 occurrence is known. Upgrade the chart to 0.13.0 or later.
 
-### Known issue: a GitRepository name that differs only in case from an existing repository
+### Fixed in 0.23.0: caseFold (a GitRepository name that differs only in case)
 
-Azure DevOps treats repository names without regard to case. A create of `KOG-E2E-CASE` while
-`kog-e2e-case` exists is refused with HTTP 409 `GitRepositoryNameAlreadyExistsException` ("TF400948:
-A Git repository with the name ... already exists"). A GET by the upper-case name returns the
-existing repository. oasgen-provider's `findby` compares names exactly (oasgen-provider#1007, open).
-So a `GitRepository` CR whose `spec.name` differs only in case from an existing repository does
-**not** adopt it:
+Up to chart 0.22.0, a `GitRepository` CR whose `spec.name` differed only in letter case from an
+existing repository did not adopt it: the create was refused with HTTP 409
+`GitRepositoryNameAlreadyExistsException` and the CR stayed at `Ready=False/CreateOutcomeUnknown`
+(oasgen-provider#1007). Chart 0.23.0 sets `identifierComparison: caseFold` on the `findby` verb of
+`GitRepository`, `Environment` and `Feed`, so the CR adopts the existing object. See
+[Fixed in 0.23.0: caseFold adopts a case-variant name](#fixed-in-0230-casefold-adopts-a-case-variant-name),
+which also says what the fold does not do: it postpones a rename, it does not prevent it.
 
-- the controller tries a create, Azure DevOps refuses it with 409, and the CR stays at
-  `Ready=False` with reason `CreateOutcomeUnknown` and the `krateo.io/external-create-pending`
-  annotation;
-- a plain `kubectl delete` of the CR does not complete.
+The older measurements of the stranded state (oasgen-provider 1.1.0, chart 0.19.0 and 0.20.0, and
+the 1.4.0 escalation runs) are kept in [log](./log.md).
 
-The existing repository is not changed, and nothing is duplicated.
+### Fixed in 0.23.0: caseFold adopts a case-variant name
 
-- **How to recognise it:** `Ready=False/CreateOutcomeUnknown` on a `GitRepository` whose name
-  matches an existing repository apart from case. The controller log has `Vendor rejected the
-  request; its explanation follows and is deliberately NOT on the resource`, and its
-  `vendorResponse` contains `TF400948 ... already exists`. The vendor's text is kept off the CR by
-  design.
-- **Fix:** set `spec.name` to the existing repository's exact case. Edit no annotation. Measured:
-  the CR recorded the create as succeeded within a second, and adopted the existing repository at
-  the controller's next periodic resync: `Ready=True`, `status.id` = its id, 139 s after the change
-  (the resync interval is 3 minutes). No create request was sent. While it waits, the controller log
-  shows `Cannot update external resource ... unresolved path parameter(s) [repositoryId]` a few
-  times (6 in the measured run). They are expected and harmless here: each is refused before any
-  request is sent, and they stop once the controller's error-retry limit is spent (the measured run
-  stopped about 100 s before the CR was adopted). They do not mean the fix failed. The
-  `krateo.io/external-create-pending` annotation stays on the CR beside a newer
-  `krateo.io/external-create-succeeded`. That is expected.
-- **If you are deleting the CR instead:** the delete waits. Removing
-  `krateo.io/external-create-pending` released it immediately (measured: 0 s, no create), and the
-  existing repository was kept, because the CR never adopted it. Remove the annotation only on a CR
-  that is being deleted. On a live CR, removing it enqueues a create (the controller's own message
-  says so, oasgen-provider#674); while the case is still wrong, Azure DevOps is expected to refuse
-  that create again (not measured).
+Azure DevOps treats the names of repositories, environments and feeds without regard to letter
+case, and oasgen-provider's `findby` compared them exactly, so a CR whose `spec.name` differed only
+in case from an existing object was not matched, a create was refused, and the CR was stranded at
+`CreateOutcomeUnknown`. Chart 0.23.0 sets `identifierComparison: caseFold` on the `findby` verb of
+`GitRepository`, `Environment` and `Feed` (read back from the live RestDefinitions: exactly those 3).
+The field needs oasgen-provider 1.6.0, the version this chart pins; it was not measured on an older
+oasgen-provider.
 
-Measured on 2026-11-29, oasgen-provider 1.1.0, chart 0.19.0 and 0.20.0, disposable GKE clusters,
-`kog-e2e` objects only, every teardown verified clean. The other kinds with a `findby` were not
-measured for this.
+Measured on `GitRepository`, `Environment` and `Feed` (runs cf1 on oasgen-provider 1.5.2 and cf2 on
+1.6.0; every verdict as registered on 1.6.0, disposable GKE clusters, 2026-11-30/12-01):
 
-**Not re-measured on oasgen-provider 1.3.0 or 1.4.0.** Treat it as still present. Tracked upstream as
-oasgen-provider#1007 (open on 2026-11-30).
+- **Adopt instead of strand.** A CR whose `spec.name` differs only in case from an existing object
+  adopts it: `status.id` equals the object's id, `Ready=True`, 0 creates. This took 1 to 6 s. Over 2
+  resyncs there were 0 updates and the vendor kept its own spelling. Without `caseFold` (before this
+  release), the same CR stranded at `CreateOutcomeUnknown`.
+- **Near-miss.** A name that differs by more than case is NOT adopted.
 
-### Known issue: a Feed deleted and re-applied with the same name stays at CreateOutcomeUnknown
+**The rename.** Adoption alone keeps the vendor's spelling. These kinds send `name` in every update
+body (the `compareScope` of their update verb includes it), so:
+
+- the FIRST update of ANY field renames the vendor object to the CR's spelling (measured on
+  `Environment` and `Feed` with a description change);
+- a case-only edit of `spec.name` renames it at once (measured on `GitRepository`).
+
+**The fold postpones the rename; it does not prevent it.** If the vendor's spelling matters, set
+`spec.name` to it exactly before you change anything else on the CR.
+
+After such an update, `Ready` shows `Updating` until the next resync (about 2 to 2.5 min measured).
+That is a known upstream gap (oasgen-provider#648 / unstructured-runtime#155), not `caseFold`.
+
+Not measured: kinds other than these three (none of them has `caseFold`).
+
+### Fixed in 0.23.0: a Feed re-applied while its name is reserved completes by itself
 
 Deleting a `Feed` CR deletes the feed in Azure DevOps. The feed goes to Azure DevOps' feed recycle
 bin, and the controller does not purge it. While the feed is in the recycle bin, Azure DevOps
-reserves its name. Re-applying a `Feed` CR with the same name:
+reserves its name and refuses a create with HTTP 409 `FeedNotReleasedException`. Up to chart 0.22.0
+the re-applied CR stayed at `CreateOutcomeUnknown` even after the old feed was purged (measured on
+1.3.0, see [log](./log.md); oasgen-provider#1013). Chart 0.23.0 sets `conflictNotCreated` on the
+`Feed` create verb, so that 409 is read as "not created":
 
-- the create is refused with HTTP 409;
-- within about 12 s the CR is at `Ready=False` with reason `CreateOutcomeUnknown` and the
-  `krateo.io/external-create-pending` annotation;
-- no new feed is created (exactly 1 create was attempted).
+```yaml
+conflictNotCreated:
+  - path: .typeKey
+    equals: [FeedNotReleasedException]
+```
 
-The `Ready` message says the result is checked on every resync and clears by itself. **In this case
-waiting does not help.** Measured: after the old feed was purged from the recycle bin, the CR stayed
-at `CreateOutcomeUnknown` for 7 minutes (more than two 3-minute resyncs) and attempted 0 creates.
-According to the controller's source (the oasgen-provider maintainers' reading of
-unstructured-runtime v1.38.1, not measured here): for a kind with a `findby`, a lookup that matches
-nothing is not taken as proof of absence, so the path that would retry the create is never reached.
-This is the same stuck state as the
-[GitRepository case-only issue](#known-issue-a-gitrepository-name-that-differs-only-in-case-from-an-existing-repository)
-and the [network-error issue](#known-issue-a-create-interrupted-by-a-network-error-can-leave-a-cr-stuck),
-entered by a different route. Tracked upstream as oasgen-provider#1013 (open on 2026-11-30): the controller classifies a
-409 from its status code alone, and the vendor's explanation, which says the name is reserved, is logged but not used.
+Measured on oasgen-provider 1.6.0 (run fr4, the field patched live), re-applying a `Feed` whose name
+is still reserved because the old feed is in the recycle bin:
 
-- **How to recognise it:** `Ready=False/CreateOutcomeUnknown` on a `Feed` whose name was used
-  before. The Feed controller's log has an ERROR line `Performing REST call` with op `Create` and
-  `err` `unexpected status: 409: invalid status code: 409`. Next to it is an INFO line `Vendor
-  rejected the request; its explanation follows and is deliberately NOT on the resource`, whose
-  `vendorResponse` carries Azure DevOps' message: "The feed name '<name>' is currently reserved
-  because a feed with that name was either recently renamed or is in the recycle bin." That text is
-  not on the CR. To read it (release name `ado`, as elsewhere in this page):
-  `kubectl -n <ns> logs deploy/ado-feed-controller | grep vendorResponse`.
-- **Fix, in this order:**
-  1. Permanently delete the old feed from the Azure DevOps feed recycle bin. Measured through the
-     REST API: `DELETE https://feeds.dev.azure.com/{organization}/{project}/_apis/packaging/feedrecyclebin/{feedId}?api-version=7.1`
-     returned 204, and the recycle bin no longer listed the feed. The Azure DevOps web UI also has a
-     feed recycle bin; that path was not measured.
-  2. Then remove the annotation from the CR:
-     `kubectl annotate feed <name> -n <ns> krateo.io/external-create-pending-`. Measured: the CR was
-     `Ready=True` 16 s later, with 1 new feed.
-- **To avoid it:** use a new feed name, or purge the old feed from the recycle bin before
-  re-applying the same name.
+- `Ready=False/Creating` and `Synced=False/ReconcileError` at +7 s; never `CreateOutcomeUnknown`
+  (85 samples). 0 extra feeds.
+- The controller logs `vendorResponse` (verb `create`) with the `FeedNotReleasedException` body on
+  each refused attempt: `kubectl -n <ns> logs deploy/ado-feed-controller | grep vendorResponse`.
+- After the old feed was purged from the recycle bin, the CR reached `Ready=True` with the new feed's
+  id in 128 s, with no manual step.
+- **No `CreateRefusedPersistently` within the hold.** It reports after 1 h; not observed.
 
-Not measured: removing the annotation without purging first (expect the create to be refused again);
-a plain delete of the stuck `Feed` CR; how long Azure DevOps keeps a deleted feed in the recycle bin.
+**The remaining step.** The name stays reserved until the old feed is purged from the recycle bin
+or Azure DevOps releases it on its own. Purge it (measured through the REST API: `DELETE
+https://feeds.dev.azure.com/{organization}/{project}/_apis/packaging/feedrecyclebin/{feedId}?api-version=7.1`;
+the purge released the name within 1 s) or wait. The CR then completes by itself. How long Azure
+DevOps keeps a deleted feed was not measured.
 
-Measured on 2026-11-30, oasgen-provider 1.3.0, chart 0.21.0, on a disposable GKE cluster (run
-freuse1). Other kinds were not measured for this.
+**Retry cadence while the name is reserved.** On EVERY resync the controller sends a burst of 6
+POSTs (backoff about 1, 2, 4, 8 and 16 s), so about 6 per 180 s resync per CR: 24 POSTs in about 7
+minutes. Each is refused; none creates anything. Put another way: while a name stays reserved, about 6
+creates per 180 s resync (about 2 per minute per CR), indefinitely; tracked upstream as
+[oasgen-provider#768](https://github.com/krateo-platformops/oasgen-provider/issues/768), which
+measured the same shape against a 422. It is not fixed here: the retry budget is per queued event,
+and every resync queues a new one.
+
+**The field needs oasgen-provider >= 1.6.0.** Older generated CRDs silently drop `conflictNotCreated`
+from the RestDefinition, so on an older oasgen-provider the CR stays at `CreateOutcomeUnknown` as
+before.
+
+**What it does not match.** Azure DevOps answers a case variant of a LIVE feed's name with HTTP 409
+`FeedNameAlreadyExistsException`, which is not matched. With `caseFold` (above) such a CR adopts the
+live feed. In run fr4 `caseFold` was off, and that control CR stayed at `CreateOutcomeUnknown`. A
+case variant of a name in the recycle bin gets `FeedNotReleasedException`, so it is handled like the
+exact name.
+
+Vendor facts (run f409a): the 409 body is JSON, 379 bytes, with a top-level `typeKey`. `errorCode` is
+0 in every response, so it cannot be used as an identifier. The body was identical under six
+`Accept-Language` values.
 
 ### Known issue: unstructured-runtime#149, drift found when a CR is adopted or recovered is applied on the next resync
 
@@ -332,18 +342,18 @@ Azure DevOps took a CR from `CreateRefusedPersistently` back to `Creating` with 
 `lastTransitionTime`. "Cannot observe external resource" in the controller log shows when a read
 failed.
 
-### Upgrading oasgen-provider to 1.4.0
+### Upgrading oasgen-provider to 1.6.0
 
 Upgrade the `oasgen-provider-crds` chart first, then `oasgen-provider`, with a plain
 `helm upgrade` (no `--reset-values`, or your `rdc.env` settings are dropped). Both steps were
 measured on disposable GKE clusters with this chart's 25 kinds: 0.57.0 to 0.61.0, 0.61.0 to 0.62.0
 (2026-11-12), 0.62.0 to 0.63.1 and 0.63.1 to 0.64.0 (2026-11-13), 0.64.0 to 0.65.0 and 0.65.0 to 0.66.0 (2026-11-14), 0.66.0 to 0.68.0, 0.66.0 to 0.69.0 and 0.69.0 to 0.71.0 (2026-11-15), 0.71.0 to 0.72.0 and 0.72.0 to 0.73.0 (2026-11-16), 0.73.0 to 0.74.0 and 0.73.0 to 0.76.0 in one step (2026-11-17), 0.76.0 to 0.84.0 in one step (2026-11-21), 0.84.0 to 0.85.2, 0.84.0 to 0.86.0, 0.86.0 to 0.87.0, 0.87.0 to 0.89.0 and 0.87.0 to 0.90.0 (2026-11-22), 0.90.0 to 0.91.1 (2026-11-23), and 0.91.1 to 0.94.0 and 0.91.1 to 0.96.0 in one step (2026-11-25), and 0.96.0 to 1.0.0 in one step (2026-11-28), and 1.0.0 to 1.1.0 twice (2026-11-29), and 1.1.0 to 1.3.0 in one step (2026-11-29/30).
-Install oasgen-provider 1.4.0 first, then this chart (0.22.0). The 1.3.0 to 1.4.0 upgrade was measured on chart 0.21.0. This chart did not pin 1.2.0: the previous pin went from 1.1.0 straight to 1.3.0, and 1.2.0 was not measured end to end.
+Install oasgen-provider 1.6.0 first, then this chart (0.23.0). The 1.4.0 to 1.6.0 upgrade was measured on chart 0.22.0 (run 106); the 1.3.0 to 1.4.0 upgrade was measured on chart 0.21.0. This chart did not pin 1.5.x: the previous pin was 1.4.0, and 1.5.2 appears here only as the version of run cf1. This chart did not pin 1.2.0: the previous pin went from 1.1.0 straight to 1.3.0, and 1.2.0 was not measured end to end.
 Larger jumps were not run on
 their own. What to
 expect:
 
-- Every RestDefinition is regenerated (`status.generatorBuild` becomes `1.4.0-ca6f9031…`, stamped on 25 of 25 in run 105) with no
+- Every RestDefinition is regenerated (`status.generatorBuild` becomes `1.6.0-f1229ad8…`, stamped on 25 of 25 in run 106; it was `1.4.0-ca6f9031…` in run 105) with no
   reconciler error and no provider restart. The status-update conflict 0.57.0 logs once per
   RestDefinition after an upgrade (oasgen-provider#579) is gone.
 - **Every generated controller rolls once**, because its image moves to the new
@@ -440,6 +450,32 @@ expect:
   Measured by rendering the 0.84.0 chart with `--set rdc.metrics.port=8080`. At the default of 0 the
   block is not rendered and 0.84.0 works. On 0.80.0 and earlier the chart refuses the value. On
   0.86.0 and later the same render parses, with the `metrics` port alongside `http` and `health`.
+- **New in 1.6.0 (1.4.0 to 1.6.0, chart 0.23.0; the upgrade run was on chart 0.22.0):** 1.6.0 is
+  oasgen-provider#1031 (`conflictNotCreated`) and #1030 (the corrected `ExistenceAnswerable`
+  message). It changes no event counts. Measured in run 106 on a disposable GKE cluster, 2026-11-30/12-01,
+  released artifacts only. Image indexes: oasgen-provider `sha256:7e3df796…`, rest-dynamic-controller
+  `sha256:5f634928…`.
+  - **Upgrade:** live suites 12/12, 194 checks. `generatorBuild` `1.6.0-f1229ad8…` on 25 of 25.
+  - **`Starting.` line:** `createOutcomeUnresolvedAfter=0` on 25 of 25 controllers, 0 restarts.
+  - **Events:** #972 prune events 0; `observedGeneration` PASS; 1599 distinct Events;
+    `UnmodelledKeysPresent` 20; `UnmodelledKeysReplayed` 0; clamp marker `[truncated` 0.
+  - **What the chart changes on 1.6.0** (run cb1, a live install of this chart on 1.6.0): 25 of 25
+    RestDefinitions Ready. Read back from the live objects: the `Feed` create verb's
+    `conflictNotCreated` equals `[{path: .typeKey, equals: [FeedNotReleasedException]}]`, and
+    `identifierComparison: caseFold` is on the 3 `findby` verbs (`GitRepository`, `Environment`,
+    `Feed`). Exactly 1 and 3 holders across the 25 RestDefinitions.
+  - **Two behaviour changes, each its own section:**
+    [a Feed re-applied while its name is reserved](#fixed-in-0230-a-feed-re-applied-while-its-name-is-reserved-completes-by-itself)
+    (`conflictNotCreated`; the remaining step is purging the old feed) and
+    [caseFold](#fixed-in-0230-casefold-adopts-a-case-variant-name) (adopt instead of strand; the
+    fold postpones the rename, it does not prevent it).
+  - **Lost create response on `Run`** (lr106 and lr106b, 1.6.0): 16 trials, 5 with the POST cut, 0
+    re-fired, every trial exactly 1 run, 5 of 5 cleared by writing `status.id`. `Run` CRs stay at
+    `CreateOutcomeUnknown` with "never will" and do not escalate; that is by design per the
+    maintainers.
+  - **Still open:** the [network-error known issue](#known-issue-a-create-interrupted-by-a-network-error-can-leave-a-cr-stuck)
+    (#901) and [unstructured-runtime#149](#known-issue-unstructured-runtime149-drift-found-when-a-cr-is-adopted-or-recovered-is-applied-on-the-next-resync):
+    neither was re-run on 1.6.0 here.
 - **New in 1.4.0 (1.3.0 to 1.4.0, chart 0.22.0; the upgrade run was on chart 0.21.0):** oasgen-provider
   1.4.0 is RDC-only: it moves the rest-dynamic-controller to unstructured-runtime v1.38.1 and adds
   oasgen-provider#1005 (an Event clamp), #1009 and #1010. Measured in run 105 on a disposable GKE

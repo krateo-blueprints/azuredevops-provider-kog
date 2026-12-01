@@ -11,6 +11,50 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-01 — oasgen-provider 1.6.0 (chart 0.23.0: Feed `conflictNotCreated`, `caseFold` on findby)
+
+- Pinned oasgen-provider 1.6.0, from 1.4.0 (chart 0.23.0; the upgrade run was on chart 0.22.0). 1.6.0
+  is oasgen-provider#1031 (`conflictNotCreated`) and #1030 (the corrected `ExistenceAnswerable`
+  message); it changes no event counts. Image indexes: oasgen-provider `sha256:7e3df796…`,
+  rest-dynamic-controller `sha256:5f634928…`.
+- Run 106 (upgrade 1.4.0 to 1.6.0 on chart 0.22.0, GKE, 2026-11-30/12-01): live suites 12/12, 194
+  checks; `generatorBuild` `1.6.0-f1229ad8…` on 25 of 25; `createOutcomeUnresolvedAfter=0` on 25 of
+  25, 0 restarts; #972 prune events 0; `observedGeneration` PASS; 1599 distinct Events,
+  `UnmodelledKeysPresent` 20, `UnmodelledKeysReplayed` 0, clamp marker `[truncated` 0.
+- Lost create response on `Run` (lr106 and lr106b, 1.6.0): 16 trials, 5 with the POST cut, 0
+  re-fired, every trial exactly 1 run, 5 of 5 cleared by writing `status.id`. The `Run` CRs stay at
+  `CreateOutcomeUnknown` with "never will" and do not escalate; by design per the maintainers.
+- Run cb1, a live install of this chart on 1.6.0: 25 of 25 RestDefinitions Ready; the `Feed` create
+  `conflictNotCreated` and `identifierComparison: caseFold` on the 3 `findby` verbs read back from the
+  live objects; exactly 1 and 3 holders.
+- Feed known issue (oasgen-provider#1013) replaced by "Fixed in 0.23.0" (run fr4, 1.6.0, field
+  patched live): a re-applied `Feed` whose name is reserved by the recycle bin is
+  `Ready=False/Creating`, `Synced=False/ReconcileError` at +7 s, never `CreateOutcomeUnknown` (85
+  samples), 0 extra feeds; after the purge it reached `Ready=True` in 128 s with no manual step.
+  Cadence while reserved: a burst of 6 POSTs per resync, about 24 in 7 min (about 6 creates per 180 s resync, about 2 per minute per CR, indefinitely; tracked upstream as oasgen-provider#768, which measured the same shape against a 422; not fixed). Vendor facts (run f409a):
+  409 body JSON of 379 bytes with a top-level `typeKey`; `errorCode` 0 in every response; identical
+  under six `Accept-Language` values; the purge releases the name within 1 s; a case variant of a
+  recycle-bin name also gets `FeedNotReleasedException`. A case variant of a LIVE feed gets
+  `FeedNameAlreadyExistsException`, not matched.
+- Case-only GitRepository known issue (oasgen-provider#1007) replaced by `caseFold` (runs cf1 on
+  1.5.2, cf2 on 1.6.0): a case-variant CR adopts the object in 1 to 6 s, 0 creates, 0 updates over 2
+  resyncs, vendor spelling kept; a name that differs by more than case is not adopted. The first
+  update of any field renames the vendor object to the CR's spelling (measured on `Environment` and
+  `Feed`); a case-only edit of `spec.name` renames at once (`GitRepository`). The fold postpones the
+  rename; it does not prevent it. `Ready` shows `Updating` for about 2 to 2.5 min after (upstream,
+  oasgen-provider#648 / unstructured-runtime#155).
+- History kept from the replaced known issues. Case-only `GitRepository` (oasgen-provider 1.1.0,
+  chart 0.19.0 and 0.20.0, 2026-11-29): the create was refused with 409
+  `GitRepositoryNameAlreadyExistsException` and the CR stayed at `CreateOutcomeUnknown`; a plain
+  delete did not complete; setting `spec.name` to the exact case adopted the repository 139 s later
+  (`Ready=True`, no create); removing `krateo.io/external-create-pending` released a CR being deleted
+  at once and kept the repository. Feed name reuse (oasgen-provider 1.3.0, chart 0.21.0, run
+  freuse1): 1 create attempted, `CreateOutcomeUnknown` within about 12 s; after the purge the CR
+  stayed stuck for 7 minutes with 0 creates; removing the annotation after the purge gave `Ready=True`
+  in 16 s with 1 new feed. Not measured on that route: removing the annotation without purging, a
+  plain delete of the stuck CR, how long Azure DevOps keeps a deleted feed, the web UI purge.
+- Not changed: the unstructured-runtime#149 known issue.
+
 ## 2026-11-30 — Known issue added: a Feed deleted and re-applied with the same name
 
 - Known issue added to usage: deleting a `Feed` CR sends the feed to Azure DevOps' feed recycle bin,
