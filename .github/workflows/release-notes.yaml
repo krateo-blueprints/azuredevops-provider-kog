@@ -4,12 +4,15 @@
 #
 # It is a TOP-LEVEL workflow rather than a job inside release-oci, and that is load-bearing. A called
 # workflow's permissions are capped at its caller's, and the release-oci shims pin `contents: read`,
-# so a nested job could never write a release body or a CHANGELOG. Custom secrets are not inherited
+# so a nested job could never hold the `contents: write` a release body requires. Custom secrets are not inherited
 # down a nested call either, so ANTHROPIC_API_KEY would not arrive. Triggering at the top level gives
 # both natively — which is why this needs no PAT.
 #
-# Notes never fail a release: every sink in the reusable is independently guarded, and a missing or
-# expired credential skips the job with a warning rather than a red tick.
+# Notes never stop a release from existing: every sink in the reusable is independently guarded. A
+# missing credential still skips the job with a warning. A generation that fails (an expired token
+# included) publishes a facts-only release body and ends the run RED on purpose, so a thin body is
+# noticed; the release itself exists. A re-run replaces that body, and the legacy "Generated notes
+# are unavailable" body too.
 name: release-notes
 
 on:
@@ -23,10 +26,10 @@ on:
 
 jobs:
   release-notes:
-    uses: krateo-platformops/.github/.github/workflows/release-notes.yaml@3ff640fd0dbef64c29b7a63a88b98da7f99e8052 # 1.0.1
+    uses: krateo-platformops/.github/.github/workflows/release-notes.yaml@655678d139cfbb96ba9141433799ccf0aff42004 # 3.4.0
     permissions:
-      contents: write # the release body and the CHANGELOG commit
-      id-token: write # claude-code-action's GitHub App auth; the reusable cannot grant itself this
+      contents: write # the release body; no commit is made to this repo
+      id-token: write # vestigial upstream, but the reusable still declares it and a caller must grant at least what the callee requests
     # EXPLICIT, NOT `inherit`. `secrets: inherit` carries nothing across an ORGANISATION
     # boundary, and this reusable lives in krateo-platformops while this repo does not. The
     # symptom was silent: HAVE_CRED evaluated false, the job skipped every step and still
