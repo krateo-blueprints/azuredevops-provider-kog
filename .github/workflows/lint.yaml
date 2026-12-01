@@ -20,7 +20,7 @@ jobs:
     uses: krateo-blueprints/charts/.github/workflows/pinned-uses.yaml@f0bbd3da219685bafb130e77922c192558972a43 # 1.4.4
 
   lint-docs:
-    uses: krateo-platformops/.github/.github/workflows/lint-docs.yaml@7d2ef8b62058b02a81ced0f09dc3da4e1e8a893b # 3.4.1
+    uses: krateo-platformops/.github/.github/workflows/lint-docs.yaml@5da099340d33853b376b04f97f31dc27730fac41 # 3.5.1
 
   # Refuses a pin on an oasgen-provider version its publisher has retracted (their
   # retracted-versions.yaml; installer enforces the same list, but this chart pins oasgen-provider

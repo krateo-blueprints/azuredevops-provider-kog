@@ -1,7 +1,7 @@
 # Publishes this repo's two Helm charts (azuredevops-provider-kog, azuredevops-provider-kog-config) on a
 # release tag, twice and with the same bytes, as krateo-blueprints/charts PUBLISHING.md requires: to GHCR,
 # and to the helm index the Marketplace installs from. Both are done by ONE call to the org-wide reusable
-# release-oci 3.4.1 (this file supplies the triggers, our OCI path, the index channel and the token), so
+# release-oci 3.5.1 (this file supplies the triggers, our OCI path, the index channel and the token), so
 # "identical across every chart repo" is structural, not a copy kept in step. The repo-specific checks that
 # the shared workflow does not make run first, in `preflight`.
 #
@@ -108,7 +108,7 @@ jobs:
           python3 hack/check-retracted.py
 
 
-  # The org's shared release, 3.4.1. Before anything is pushed it runs the release preflight (a plain X.Y.Z
+  # The org's shared release, 3.5.1. Before anything is pushed it runs the release preflight (a plain X.Y.Z
   # version, PUBLISHING.md rules 12-13; this repo has no hack/release-preflight hook), checks the index token
   # for presence and shape (index-preflight), refuses a published version whose contents differ (skipping one
   # whose contents are identical), and passes every package through the index's own content gate (channel,
@@ -120,7 +120,7 @@ jobs:
   # current. A manual run defaults to dry_run (build and check everything, push nothing).
   release-oci:
     needs: preflight
-    uses: krateo-platformops/.github/.github/workflows/release-oci.yaml@7d2ef8b62058b02a81ced0f09dc3da4e1e8a893b # 3.4.1
+    uses: krateo-platformops/.github/.github/workflows/release-oci.yaml@5da099340d33853b376b04f97f31dc27730fac41 # 3.5.1
     permissions:
       contents: read
       packages: write
