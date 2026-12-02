@@ -1,7 +1,7 @@
 ---
 type: Usage
 title: azuredevops-provider-kog — usage
-description: How to install azuredevops-provider-kog on a cluster running oasgen-provider 1.8.1, provide the Azure DevOps PAT, know what the controller logs unredacted, and migrate from the unmigrated classic provider or legacy KOG chart.
+description: How to install azuredevops-provider-kog on a cluster running oasgen-provider 1.8.2, provide the Azure DevOps PAT, know what the controller logs unredacted, and migrate from the unmigrated classic provider or legacy KOG chart.
 resource: oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog
 tags: [krateo, kog, usage, install, migration]
 timestamp: 2026-11-07T00:00:00Z
@@ -11,8 +11,8 @@ timestamp: 2026-11-07T00:00:00Z
 
 ## Prerequisites
 
-- Kubernetes **>= 1.36** (required by the oasgen-provider 1.8.1 chart).
-- oasgen-provider **1.8.1**: install the `oasgen-provider-crds` chart, then `oasgen-provider`.
+- Kubernetes **>= 1.36** (required by the oasgen-provider 1.8.2 chart).
+- oasgen-provider **1.8.2**: install the `oasgen-provider-crds` chart, then `oasgen-provider`.
   [examples/dev-cluster](../examples/dev-cluster/README.md) has the commands.
 - An Azure DevOps PAT in a Secret. The PAT goes in the Configuration's basic-auth `password`.
 
@@ -33,7 +33,7 @@ kubectl get restdefinitions -n krateo-system -o wide
 Generation warnings appear on each RestDefinition as `status.schemaWarnings` (and in the
 oasgen-provider log as `Schema generation warning`). The field is omitted when a render produced
 none, so read it together with `status.generatorBuild`: a build at the expected version plus no
-`schemaWarnings` means "rendered, no warnings". The 1.6.0 and 1.8.1 render both print 53 warnings
+`schemaWarnings` means "rendered, no warnings". The 1.6.0, 1.8.1 and 1.8.2 renders all print 53 warnings
 (identical sets), expected and harmless. Most say a path or query parameter "is omitted from the
 generated spec because verb get supplies it" (oasgen-provider#497 tracks the "generation error:"
 wording). The others are the findby "can never match" false positive (oasgen-provider#483) on 6
@@ -342,6 +342,29 @@ The same thing happened unprovoked on 0.92.0 and on 0.93.0, during regression ru
 Azure DevOps took a CR from `CreateRefusedPersistently` back to `Creating` with a new
 `lastTransitionTime`. "Cannot observe external resource" in the controller log shows when a read
 failed.
+
+### Acting on a pipeline run's outcome
+
+`Ready=True` on a `Run` means the run exists in Azure DevOps, not that it succeeded. To act on the
+outcome, gate on `status.state=completed` and `status.result` (`succeeded`, `failed`, `canceled`):
+
+```sh
+kubectl wait runs.azuredevops.krateo.io/<name> --for=jsonpath='{.status.result}'=succeeded
+```
+
+Measured in run runout1 (1.8.2, agentless pipelines): `state` `inProgress` with `result` empty, then
+`completed` with the result; `Ready` was `False`/`Creating` for about 10 s, then `True` while the run
+was still in progress. See the [log](log.md).
+
+### Upgrading oasgen-provider to 1.8.2
+
+Upgrade in the order the harness uses: `helm upgrade` `oasgen-provider-crds` to 1.8.2, then
+`oasgen-provider` to 1.8.2. Nothing changes for alerting. Two wording and event changes: a
+successful update no longer adds a Normal `ResourceUpdated` event (oasgen-provider#1071; the
+runtime's `UpdatedExternalResource` remains), and the first not-converged post-write confirmation
+now reads "…this check is not counted; no drift check has been counted yet (0 of 5)"
+(oasgen-provider#1067). The 1.8.1 to 1.8.2 upgrade was measured on chart 0.24.0 (run 109: live suites
+12/12, 194 checks; `generatorBuild` `1.8.2-954ab2a9…` on 25 of 25); see the [log](log.md).
 
 ### Upgrading oasgen-provider to 1.8.1
 

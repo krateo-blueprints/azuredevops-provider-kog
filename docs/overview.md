@@ -1,7 +1,7 @@
 ---
 type: Architecture
 title: azuredevops-provider-kog — overview
-description: How azuredevops-provider-kog works — RestDefinitions plus trimmed Azure DevOps OpenAPI documents that oasgen-provider 1.8.1 turns into azuredevops.krateo.io CRDs and one controller per kind — and the design decisions and phase plan behind it.
+description: How azuredevops-provider-kog works — RestDefinitions plus trimmed Azure DevOps OpenAPI documents that oasgen-provider 1.8.2 turns into azuredevops.krateo.io CRDs and one controller per kind — and the design decisions and phase plan behind it.
 resource: oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog
 tags: [krateo, kog, oasgen-provider, rest-dynamic-controller, azure-devops]
 timestamp: 2026-11-07T00:00:00Z
@@ -21,7 +21,7 @@ nothing.
 
 | Decision | Choice | Why |
 |---|---|---|
-| oasgen-provider | `krateo-platformops/oasgen-provider` **1.8.1**, which pins the provider and rest-dynamic-controller together | The only maintained line. Since 0.35.0 both components share one version, so there is no separate controller floor. |
+| oasgen-provider | `krateo-platformops/oasgen-provider` **1.8.2**, which pins the provider and rest-dynamic-controller together | The only maintained line. Since 0.35.0 both components share one version, so there is no separate controller floor. |
 | API group | `azuredevops.krateo.io` | The family convention (`github.krateo.io`). This makes the chart **mutually exclusive** with the classic provider on one cluster; [usage](./usage.md) has the migration. |
 | Kind names | Singular: `Group`, `User`, `SecureFile`, `VariableGroup`, `ServiceEndpoint` | Kubernetes convention. The classic provider used `Groups`, `Users`, `SecureFiles`, `VariableGroups`, `Endpoint`. |
 | References | Azure DevOps names or ids, not Kubernetes `*Ref`s | A RestDefinition resolves values from its own CR. Most ADO paths accept a project or repository name in place of its id. |
@@ -131,8 +131,8 @@ with `oldObjectId` set to the branch's current head. Tracked upstream as oasgen-
   apply. On `updatable` kinds, a field outside the update body reporting
   `SpecChangeOutsideCompareScope`: UNMEASURED here. A static census of the 21 `updatable` kinds
   found no non-secret field the update sends that the GET does not return; the exception is
-  `Pipeline` `process.yamlFilename` (missing from the OAS GET model; UNMEASURED against the live
-  API).
+  `Pipeline` `process.yamlFilename` (missing from the OAS GET model, but returned by the live API,
+  run 109).
 - `observedGeneration` is not advanced while a spec edit is unapplied.
 - The drift-latch Warning event's reason is `DriftNotConverging`, not `ResourceUpdated` (#1059),
   emitted once per latch: UNMEASURED here (no latch occurred).
@@ -140,6 +140,15 @@ with `oldObjectId` set to the branch's current head. Tracked upstream as oasgen-
   skip: not testable on this chart.
 
 Measured details: [log](log.md), 2026-12-02.
+
+### What changes with oasgen-provider 1.8.2
+
+- A successful update no longer adds a Normal `ResourceUpdated` event (#1071); the runtime's
+  `UpdatedExternalResource` remains. UNMEASURED here as a count.
+- The post-write confirmation's first-drift message reads "…this check is not counted; no drift check
+  has been counted yet (0 of 5)" (#1067), where 1.8.1 read "(drift check 0 of 5 stands)".
+
+Measured details: [log](log.md), 2026-12-02 (1.8.2 section).
 
 
 ## Known upstream dependencies
@@ -178,6 +187,8 @@ Measured details: [log](log.md), 2026-12-02.
 | oasgen-provider#1050 (#1055, #1061) | **Fixed in 1.8.1, measured (runs d1055, a1055).** A spec edit a kind cannot apply reports `Ready=False`/`SpecChangeNoUpdateVerb`, not a silent drop. An edit dropped on 1.8.0 before an in-place upgrade is not reported. See the log, 2026-12-02. |
 | oasgen-provider#1052 (#1057) | In 1.8.1: the post-write confirmation that has not converged is not counted; measured in run 108, where the confirmation read "drift check 0 of 5 stands" and the out-of-band `RepositoryPermission` drift was corrected at the next resync; on 1.8.0 (run 107) the same confirmation counted as "drift check 1 of 5". |
 | oasgen-provider#1059 | In 1.8.1: the drift-latch Warning reason is `DriftNotConverging`. UNMEASURED here (no latch occurred). |
+| oasgen-provider#1067 | In 1.8.2: the first-drift confirmation message reads "no drift check has been counted yet (0 of 5)"; measured in run 109 (see the [log](log.md)). |
+| oasgen-provider#1071 | In 1.8.2: a successful update adds no Normal `ResourceUpdated` event; `UpdatedExternalResource` remains. UNMEASURED here as a count. |
 | oasgen-provider#1064 | Default `compareScope`: does not apply, every kind here declares one explicitly. |
 | oasgen-provider#1031, #1013 (cadence: #768) | **Works from 1.6.0 (chart 0.23.0), measured.** `conflictNotCreated` on the `Feed` create verb: a 409 whose body has `typeKey` `FeedNotReleasedException` is read as "not created", so a re-applied `Feed` whose name is in the recycle bin stays `Creating` (never `CreateOutcomeUnknown`, 85 samples) and reached `Ready=True` in 128 s after the purge, with no manual step (158 s on 1.8.1, run fr6). Retry cadence while reserved: a burst of 6 POSTs per resync (about 2 per minute per CR, indefinitely; tracked upstream as [oasgen-provider#768](https://github.com/krateo-platformops/oasgen-provider/issues/768), not fixed). The field needs oasgen-provider >= 1.6.0; older CRDs drop it. [Usage](./usage.md#fixed-in-0230-a-feed-re-applied-while-its-name-is-reserved-completes-by-itself). |
 | oasgen-provider#1007 | **Handled from chart 0.23.0 on 1.6.0 by `identifierComparison: caseFold`, measured.** A CR on `GitRepository`, `Environment` or `Feed` whose name differs only in case adopts the object (1 to 6 s, 0 creates). The fold postpones the rename; it does not prevent it. Not checked here: the upstream issue's state. [Usage](./usage.md#fixed-in-0230-casefold-adopts-a-case-variant-name). |
