@@ -20,8 +20,7 @@ Curated history; release notes live in GitHub Releases.
 - Run 108 (upgrade 1.6.0 to 1.8.1 on chart 0.23.0, GKE, 2026-12-01): live suites 12/12, 194 checks;
   `generatorBuild` `1.8.1-28b23023…` on 25 of 25; teardown verified clean. Probes P648, P846R and
   P843: as registered.
-- `observedGeneration` lag: NOT MEASURED in runs 107 and 108. The suites' `GitPush` CRs now live
-  less than the 420 s the check needs; a dedicated probe is PENDING.
+- `observedGeneration` lag: NOT MEASURED by the suites in runs 107 and 108 (their `GitPush` CRs now live less than the 420 s the check needs). Measured by a dedicated probe, run oglag1 (1.8.1): 2 `Group` CRs edited once (a real vendor PATCH), sampled 488 s after the edit; both judgeable, the lag closed before the first generation-2 sample (bound 240 s), 0 never-closed; PASS.
 - Spec edits a kind cannot apply (oasgen-provider#1050, fixed by #1055 and #1061):
   - Run d1055 (1.8.1, `Queue`): `spec.authorizePipelines` edited after the baseline gave
     `Ready=False`/`SpecChangeNoUpdateVerb`, message "spec.authorizePipelines changed at generation 2
