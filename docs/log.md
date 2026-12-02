@@ -11,6 +11,35 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-02 — oasgen-provider 1.8.2 (chart 0.25.0)
+
+- Pinned oasgen-provider 1.8.2 (tag `954ab2a9`), from 1.8.1.
+- Release verified three independent ways:
+  - oasgen-provider's own sweep;
+  - the harness `check-artifacts.sh 1.8.2`: GREEN 5/5 with identity: chart version/appVersion, and
+    both images' `org.opencontainers.image.revision` = `954ab2a9…`, with a 1.8.1 control that reads
+    `28b23023…`;
+  - an independent enumeration of the org's 98 packages: exactly 5 belong to the release.
+- Run 109 (upgrade 1.8.1 to 1.8.2 on chart 0.24.0, GKE, 2026-12-02): live suites 12/12, 194 checks;
+  `generatorBuild` `1.8.2-954ab2a9…` on 25 of 25; P648, P846R and P843 as registered; teardown
+  verified clean.
+- The post-write confirmation's first-drift message (oasgen-provider#1067), measured on the suite's
+  injected `CreateTag` drift: "…this check is not counted; no drift check has been counted yet
+  (0 of 5)". Run 108 on 1.8.1 printed "…(drift check 0 of 5 stands)" on the same stimulus.
+- A successful update no longer adds a Normal `ResourceUpdated` event (oasgen-provider#1071); the
+  runtime's `UpdatedExternalResource` remains. UNMEASURED here as a count.
+- Spec edit on `Queue` (run d1055b, 1.8.2): `Ready=False`/`SpecChangeNoUpdateVerb`, message
+  "spec.authorizePipelines changed at generation 2 but this kind declares no update verb; revert the
+  change or declare one in the RestDefinition". First seen 6 s after the edit, stable for 105
+  samples. `observedGeneration` stayed 1 while unapplied and went to 3 on the revert, never 2. The
+  revert cleared it in 7 s. Same as run d1055 on 1.8.1 (oasgen-provider#1050, fixed and still
+  fixed).
+- `observedGeneration` lag (run oglag2, 1.8.2): PASS, 2 of 2 judgeable, 0 never-closed.
+- `Pipeline` `process.yamlFilename`: Azure DevOps returns it (run 109: build definition 7 GET,
+  `.process` keys `type`, `yamlFilename`; value `/azure-pipelines.yml`). The OAS GET model's
+  omission is a schema gap only. That closes the census: no non-secret field on the 21 `updatable`
+  kinds is sent but not returned.
+
 ## 2026-12-02 — oasgen-provider 1.8.1 (chart 0.24.0)
 
 - Pinned oasgen-provider 1.8.1 (tag `28b23023`), from 1.6.0. 1.8.0 was skipped; it is retracted upstream (oasgen-provider `retracted-versions.yaml`, PR #1068: the post-write confirmation counted toward the drift budget, halving it), with 1.8.1 as the replacement.
