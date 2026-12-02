@@ -1,7 +1,7 @@
 ---
 type: Architecture
 title: azuredevops-provider-kog — overview
-description: How azuredevops-provider-kog works — RestDefinitions plus trimmed Azure DevOps OpenAPI documents that oasgen-provider 1.6.0 turns into azuredevops.krateo.io CRDs and one controller per kind — and the design decisions and phase plan behind it.
+description: How azuredevops-provider-kog works — RestDefinitions plus trimmed Azure DevOps OpenAPI documents that oasgen-provider 1.8.1 turns into azuredevops.krateo.io CRDs and one controller per kind — and the design decisions and phase plan behind it.
 resource: oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog
 tags: [krateo, kog, oasgen-provider, rest-dynamic-controller, azure-devops]
 timestamp: 2026-11-07T00:00:00Z
@@ -21,7 +21,7 @@ nothing.
 
 | Decision | Choice | Why |
 |---|---|---|
-| oasgen-provider | `krateo-platformops/oasgen-provider` **1.6.0**, which pins the provider and rest-dynamic-controller together | The only maintained line. Since 0.35.0 both components share one version, so there is no separate controller floor. |
+| oasgen-provider | `krateo-platformops/oasgen-provider` **1.8.1**, which pins the provider and rest-dynamic-controller together | The only maintained line. Since 0.35.0 both components share one version, so there is no separate controller floor. |
 | API group | `azuredevops.krateo.io` | The family convention (`github.krateo.io`). This makes the chart **mutually exclusive** with the classic provider on one cluster; [usage](./usage.md) has the migration. |
 | Kind names | Singular: `Group`, `User`, `SecureFile`, `VariableGroup`, `ServiceEndpoint` | Kubernetes convention. The classic provider used `Groups`, `Users`, `SecureFiles`, `VariableGroups`, `Endpoint`. |
 | References | Azure DevOps names or ids, not Kubernetes `*Ref`s | A RestDefinition resolves values from its own CR. Most ADO paths accept a project or repository name in place of its id. |
@@ -117,6 +117,31 @@ refused with 409. The push itself happened exactly once. To recover: confirm the
 DevOps, delete the CR (that only releases it), and stop there. To push again, create a new CR
 with `oldObjectId` set to the branch's current head. Tracked upstream as oasgen-provider#503.
 
+### What changes with oasgen-provider 1.8.1
+
+- **Breaking for alerting.** On the 6 status-addressed kinds (`CheckTask`, `GitPush`,
+  `PolicyBuildValidation`, `PolicyRequiredReviewers`, `PolicyStatus`, `Run`), an unanswerable create
+  outcome is `Ready=False`/`CreateOutcomeUnanswerable` (from 1.8.0), not `CreateOutcomeUnknown`; it
+  never escalates. `findby` kinds keep `CreateOutcomeUnknown`, then `CreateOutcomeUnresolved` after
+  15 min.
+- **New `Ready=False` reasons `SpecChangeNoUpdateVerb` and `SpecChangeOutsideCompareScope`**, with
+  `Synced` untouched. They fire when the edited field is outside the kind's `compareScope`. Every
+  kind here declares an explicit `compareScope` (21 `updatable`, 4 `identifiersAndStatus`:
+  `GitPush`, `GroupMembership`, `Queue`, `Run`), so oasgen-provider#1064 (default scope) does not
+  apply. On `updatable` kinds, a field outside the update body reporting
+  `SpecChangeOutsideCompareScope`: UNMEASURED here. A static census of the 21 `updatable` kinds
+  found no non-secret field the update sends that the GET does not return; the exception is
+  `Pipeline` `process.yamlFilename` (missing from the OAS GET model; UNMEASURED against the live
+  API).
+- `observedGeneration` is not advanced while a spec edit is unapplied.
+- The drift-latch Warning event's reason is `DriftNotConverging`, not `ResourceUpdated` (#1059),
+  emitted once per latch: UNMEASURED here (no latch occurred).
+- Deleting a kind with no delete verb now reports `DeleteNotDeclared`: UNMEASURED here. #1048's latch
+  skip: not testable on this chart.
+
+Measured details: [log](log.md), 2026-12-02.
+
+
 ## Known upstream dependencies
 
 | Issue | Effect here |
@@ -139,7 +164,7 @@ with `oldObjectId` set to the branch's current head. Tracked upstream as oasgen-
 | oasgen-provider#514 | A bracket-escaped `inQuery` (`'["searchCriteria.sourceRefName"]'`) is not recognised as supplying its parameter at generation: `PullRequest` also excludes the escaped names (runtime binding verified on the wire). |
 | oasgen-provider#517, #519 | Identifiers that index into an array (`settings.scope.0.*`) never match at runtime, and generate an object-keyed status: the one-per-branch policy kinds are held. |
 | oasgen-provider#518 | A business-rule 403 (e.g. a duplicate policy) is logged as an authorisation denial and the verb is suppressed. |
-| oasgen-provider#483 | "identifiers are absent from the items the findby response carries" is a false positive when the fields are inherited through `allOf` (Check, Pipeline, Feed kinds adopt live). |
+| oasgen-provider#483 | "identifiers are absent from the items the findby response carries" is a false positive when the fields are inherited through `allOf` (Check, Pipeline, Feed kinds adopt live). 1.8.1: 6 kinds; adoption measured live on 5. |
 | oasgen-provider#521 | A verb cannot send a raw (non-JSON) body sourced from a Secret: `SecureFile` waits (Azure DevOps stores the request bytes verbatim, so a JSON body would silently become the file). |
 | oasgen-provider#529 | A failed write reported as HTTP 200 with the failure in the body is treated as success: `User` is held. |
 | oasgen-provider#647 | A `secretRef` resolves one path, so a map of secret values is inexpressible: `VariableGroup` waits on a whole-map resolver. Measured on Azure DevOps: a secret's value is never returned, an update that sends it as `null` or omits it keeps the stored value, and a variable left out of the map is deleted. |
@@ -150,7 +175,11 @@ with `oldObjectId` set to the branch's current head. Tracked upstream as oasgen-
 | oasgen-provider#846, #877 | **Works from 0.87.0, measured.** `Ready` reason `CreateRefusedPersistently` for a create Azure DevOps keeps refusing (400, 401, 404 or 422) for over an hour. On 0.85.0 to 0.86.0 the runtime rewrote `Ready` after the failed create and the reason never appeared (measured on 0.85.2 and 0.86.0, over three hours each). On 0.87.0 it appeared, checked at 188 minutes, with the original `lastTransitionTime` and the last status in its message. On 0.89.0, 0.90.0, 0.91.1 and 0.96.0 a network error during one of a refused create's retries moved the CR to `CreateOutcomeUnknown` instead, where it stayed (oasgen-provider#901). Up to 0.95.0 one failed read restarted the hour (#929, fixed in 0.96.0). Azure DevOps's own explanation is logged by the controller as `vendorResponse`, never put on the CR. |
 | oasgen-provider#867, unstructured-runtime#119 | **From 0.86.0, measured.** The six kinds whose `get` needs an id held only in status (`CheckTask`, `GitPush`, `PolicyBuildValidation`, `PolicyRequiredReviewers`, `PolicyStatus`, `Run`) carry `ExistenceAnswerable=False` on their RestDefinition, and no other kind does. A CR of those kinds stranded at `CreateOutcomeUnknown` is released by a plain delete (1 s on 0.86.0; on 0.84.0 the delete waits until `krateo.io/deletion-policy=orphan` is set), keeping the Azure DevOps object. |
 | oasgen-provider#901 | **Open from 0.76.0 (chart 0.12.0) on, measured on 0.89.0, 0.90.0, 0.91.1 and 0.96.0; still open in 1.3.0 (issue open on GitHub, 2026-11-30; unstructured-runtime#137, where its fix was held, is now closed; not re-measured on 1.3.0 or 1.4.0 by a network error; on 1.4.0 a CR stranded at `CreateOutcomeUnknown` by a case-variant name moved to `CreateOutcomeUnresolved` after the 15m bound, and its delete reported `DeletionWaitsOnCreateOutcome`).** When a create request fails at the network level (no HTTP status), a kind with a `findby` looks the object up; a list that matches nothing is not taken as proof of absence, so the CR stays at `Ready=False/CreateOutcomeUnknown` indefinitely and a delete waits too. 15 kinds are exposed. Removing the `krateo.io/external-create-pending` annotation recovered a CR in that state (constructed by hand) in 12 s on 0.90.0 and 22 s on 0.91.1, and released stuck CRs that were being deleted within 3 s. [Usage](./usage.md#known-issue-a-create-interrupted-by-a-network-error-can-leave-a-cr-stuck) gives how to recognise it and what to do. The CR emits no Warning event, because the API server refuses it for exceeding its 1024-character message limit (oasgen-provider#967; 1.1.0 shortens the existence-check message): recognise it from the `Ready` condition, not from `kubectl get events`. For a case-variant name on `GitRepository`, `Environment` and `Feed`, chart 0.23.0 adopts the object instead of stranding the CR ([usage](./usage.md#fixed-in-0230-casefold-adopts-a-case-variant-name)). |
-| oasgen-provider#1031, #1013 (cadence: #768) | **Works from 1.6.0 (chart 0.23.0), measured.** `conflictNotCreated` on the `Feed` create verb: a 409 whose body has `typeKey` `FeedNotReleasedException` is read as "not created", so a re-applied `Feed` whose name is in the recycle bin stays `Creating` (never `CreateOutcomeUnknown`, 85 samples) and reached `Ready=True` in 128 s after the purge, with no manual step. Retry cadence while reserved: a burst of 6 POSTs per resync (about 2 per minute per CR, indefinitely; tracked upstream as [oasgen-provider#768](https://github.com/krateo-platformops/oasgen-provider/issues/768), not fixed). The field needs oasgen-provider >= 1.6.0; older CRDs drop it. [Usage](./usage.md#fixed-in-0230-a-feed-re-applied-while-its-name-is-reserved-completes-by-itself). |
+| oasgen-provider#1050 (#1055, #1061) | **Fixed in 1.8.1, measured (runs d1055, a1055).** A spec edit a kind cannot apply reports `Ready=False`/`SpecChangeNoUpdateVerb`, not a silent drop. An edit dropped on 1.8.0 before an in-place upgrade is not reported. See the log, 2026-12-02. |
+| oasgen-provider#1052 (#1057) | In 1.8.1: the post-write confirmation that has not converged is not counted; measured in run 108, where the confirmation read "drift check 0 of 5 stands" and the out-of-band `RepositoryPermission` drift was corrected at the next resync; on 1.8.0 (run 107) the same confirmation counted as "drift check 1 of 5". |
+| oasgen-provider#1059 | In 1.8.1: the drift-latch Warning reason is `DriftNotConverging`. UNMEASURED here (no latch occurred). |
+| oasgen-provider#1064 | Default `compareScope`: does not apply, every kind here declares one explicitly. |
+| oasgen-provider#1031, #1013 (cadence: #768) | **Works from 1.6.0 (chart 0.23.0), measured.** `conflictNotCreated` on the `Feed` create verb: a 409 whose body has `typeKey` `FeedNotReleasedException` is read as "not created", so a re-applied `Feed` whose name is in the recycle bin stays `Creating` (never `CreateOutcomeUnknown`, 85 samples) and reached `Ready=True` in 128 s after the purge, with no manual step (158 s on 1.8.1, run fr6). Retry cadence while reserved: a burst of 6 POSTs per resync (about 2 per minute per CR, indefinitely; tracked upstream as [oasgen-provider#768](https://github.com/krateo-platformops/oasgen-provider/issues/768), not fixed). The field needs oasgen-provider >= 1.6.0; older CRDs drop it. [Usage](./usage.md#fixed-in-0230-a-feed-re-applied-while-its-name-is-reserved-completes-by-itself). |
 | oasgen-provider#1007 | **Handled from chart 0.23.0 on 1.6.0 by `identifierComparison: caseFold`, measured.** A CR on `GitRepository`, `Environment` or `Feed` whose name differs only in case adopts the object (1 to 6 s, 0 creates). The fold postpones the rename; it does not prevent it. Not checked here: the upstream issue's state. [Usage](./usage.md#fixed-in-0230-casefold-adopts-a-case-variant-name). |
 | oasgen-provider#1030 | In 1.6.0: the corrected `ExistenceAnswerable` message. Changes no event counts (run 106). |
 | oasgen-provider#919 | **Fixed in 0.98.0 (unstructured-runtime v1.34.0).** Up to 0.97.0 a create refused with 400, 401, 404 or 422 was retried without looking the object up, so a kind whose API accepts a second object could be duplicated (seen on Keycloak). From 0.98.0 the controller runs an existence check before it retries a refused create. For this chart's kinds with a `findby`, a listing that finds no match is not treated as proof of absence, so the check either adopts a match or the create is retried as before; Azure DevOps refuses a second object for every such kind (measured by sending the same create twice to each of the 15 kinds: 14 refuse the second; `Group` returns the existing one), so nothing duplicates. Measured on 0.98.0 (2026-11-28) on a refused `GitRepository`: every retried create was preceded by an existence check, each of which logged that absence cannot be confirmed; none adopted, none found it definitely absent. [Usage](./usage.md#fixed-in-0980-a-refused-create-is-checked-for-an-existing-object-before-it-is-retried) has the table and what was not measured. |
