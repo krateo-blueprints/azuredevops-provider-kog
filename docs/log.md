@@ -13,7 +13,7 @@ Curated history; release notes live in GitHub Releases.
 
 ## 2026-12-02 — oasgen-provider 1.8.1 (chart 0.24.0)
 
-- Pinned oasgen-provider 1.8.1 (tag `28b23023`), from 1.6.0. 1.8.0 was skipped.
+- Pinned oasgen-provider 1.8.1 (tag `28b23023`), from 1.6.0. 1.8.0 was skipped; it is retracted upstream (oasgen-provider `retracted-versions.yaml`, PR #1068: the post-write confirmation counted toward the drift budget, halving it), with 1.8.1 as the replacement.
 - Release verified two ways: harness `check-artifacts.sh 1.8.1` GREEN 5/5 (controls: a
   never-published package answers 404; 1.8.0 GREEN), and oasgen-provider's own sweep (tag CI 30/0,
   release runs with jobs, appVersion 1.8.1, both images amd64+arm64).
@@ -42,7 +42,10 @@ Curated history; release notes live in GitHub Releases.
   warning (#483) is on 6 kinds. Run 108 adopted live with no duplicate on 5 of them (`Pipeline`,
   `CheckApproval`, `CheckExclusiveLock`, `Feed`, `Group`); `CheckRequiredTemplate` adoption is
   UNMEASURED.
-- PENDING: lost create response on `Run` (lr108), caseFold (cf4), strand140 (s140f), Feed reuse (fr6).
+- Lost create response on `Run` (lr108, 1.8.1): 8 trials, 3 with the POST cut. All 3 had 0 re-fires, exactly 1 run each and `Ready=False`/`CreateOutcomeUnanswerable` with "never will", and 0 reasons other than that. Writing `status.id` cleared 3 of 3 with no extra run. A fourth trial hit a natural `connection reset by peer` during the POST: no run was created, and the CR waited at `CreateOutcomeUnanswerable`. With no object to point at, the remedy is deleting the CR.
+- caseFold (cf4, 1.8.1, chart 0.22.0): 39 of 39 checks as registered. A case-variant `Environment` and `Feed` updated and reached `Ready=True` 9.3 s after the update call, with 0 not-converged confirmations.
+- Strand 140 arm A (s140f, 1.8.1): 7 of 7 as registered.
+- Feed reuse with `conflictNotCreated` (fr6, 1.8.1, chart 0.22.0): a re-applied `Feed` whose name is in the recycle bin made 0 extra feeds (16 snapshots). After the purge it reached `Ready=True` with a new id in 158 s. The retry cadence is unchanged from 1.6.0 (fr4): 6 POSTs with backoff 1.5 to 16.5 s, then about 146 s to the next resync, 24 attempts in the hold. The probe's burst check (R3) reads DIFFERENT on both 1.6.0 and 1.8.1, because it needs a gap of at least 150 s; the cadence itself did not change.
 
 ## 2026-12-01 — oasgen-provider 1.6.0 (chart 0.23.0: Feed `conflictNotCreated`, `caseFold` on findby)
 
