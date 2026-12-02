@@ -120,7 +120,7 @@ jobs:
   # current. A manual run defaults to dry_run (build and check everything, push nothing).
   release-oci:
     needs: preflight
-    uses: krateo-platformops/.github/.github/workflows/release-oci.yaml@5da099340d33853b376b04f97f31dc27730fac41 # 3.5.1
+    uses: krateo-platformops/.github/.github/workflows/release-oci.yaml@97f3532705f387c8c7700e5838fb19db0a95ba93 # 3.7.0
     permissions:
       contents: read
       packages: write
