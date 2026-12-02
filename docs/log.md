@@ -35,6 +35,7 @@ Curated history; release notes live in GitHub Releases.
   revert cleared it in 7 s. Same as run d1055 on 1.8.1 (oasgen-provider#1050, fixed and still
   fixed).
 - `observedGeneration` lag (run oglag2, 1.8.2): PASS, 2 of 2 judgeable, 0 never-closed.
+- `Run` outcome (run runout1, 1.8.2, chart 0.24.0; agentless `pool: server` pipelines, which need no hosted parallelism in this org): `status.state` read `inProgress` with `result` empty from 6.5 s after the create; then `completed`/`succeeded` with `finishedDate` equal to Azure DevOps', 38.6 s after it; a run cancelled mid-way read `completed`/`canceled` 13.6 s after it; exactly 1 run per definition; the CR never contradicted Azure DevOps. `Ready` was `False`/`Creating` for the first ~10 s after `status.id` was set, then `True`: `Ready` means the run exists, not that it succeeded. Agent-based pipelines were not measured (no hosted parallelism granted in this org).
 - `Pipeline` `process.yamlFilename`: Azure DevOps returns it (run 109: build definition 7 GET,
   `.process` keys `type`, `yamlFilename`; value `/azure-pipelines.yml`). The OAS GET model's
   omission is a schema gap only. That closes the census: no non-secret field on the 21 `updatable`

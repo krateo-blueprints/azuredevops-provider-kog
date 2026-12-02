@@ -343,6 +343,19 @@ Azure DevOps took a CR from `CreateRefusedPersistently` back to `Creating` with 
 `lastTransitionTime`. "Cannot observe external resource" in the controller log shows when a read
 failed.
 
+### Acting on a pipeline run's outcome
+
+`Ready=True` on a `Run` means the run exists in Azure DevOps, not that it succeeded. To act on the
+outcome, gate on `status.state=completed` and `status.result` (`succeeded`, `failed`, `canceled`):
+
+```sh
+kubectl wait runs.azuredevops.krateo.io/<name> --for=jsonpath='{.status.result}'=succeeded
+```
+
+Measured in run runout1 (1.8.2, agentless pipelines): `state` `inProgress` with `result` empty, then
+`completed` with the result; `Ready` was `False`/`Creating` for about 10 s, then `True` while the run
+was still in progress. See the [log](log.md).
+
 ### Upgrading oasgen-provider to 1.8.2
 
 Upgrade in the order the harness uses: `helm upgrade` `oasgen-provider-crds` to 1.8.2, then
