@@ -80,15 +80,16 @@ jobs:
       - name: Start oasgen-render
         run: |
           docker run -d --name oasgen-render -p 8081:8081 --entrypoint /bin/oasgen-render "$OASGEN_IMAGE"
-          for i in $(seq 1 30); do curl -sf localhost:8081/healthz && exit 0; sleep 1; done
+          for _ in $(seq 1 30); do curl -sf localhost:8081/healthz && exit 0; sleep 1; done
           docker logs oasgen-render; exit 1
       - name: Render both charts
         run: |
           cp -R chart config-chart /tmp/
           # Both fields must carry the placeholder, so a release stamps both from the tag.
           for f in chart/Chart.yaml config-chart/Chart.yaml; do
-            grep -qx 'version: CHART_VERSION' "$f" && grep -qx 'appVersion: "CHART_VERSION"' "$f" \
-              || { echo "::error::$f must declare version: CHART_VERSION and appVersion: \"CHART_VERSION\""; exit 1; }
+            if ! { grep -qx 'version: CHART_VERSION' "$f" && grep -qx 'appVersion: "CHART_VERSION"' "$f"; }; then
+              echo "::error::$f must declare version: CHART_VERSION and appVersion: \"CHART_VERSION\""; exit 1
+            fi
           done
           sed -i 's/CHART_VERSION/0.0.0-ci/g' /tmp/chart/Chart.yaml /tmp/config-chart/Chart.yaml
           helm lint /tmp/chart /tmp/config-chart
