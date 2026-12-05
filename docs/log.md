@@ -11,6 +11,24 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-05 — oasgen-provider 1.8.3 (chart 0.26.0)
+
+- Pinned oasgen-provider 1.8.3 ([release](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.8.3)), from 1.8.2.
+- Release verified: the harness `check-artifacts.sh 1.8.3` is GREEN 5/5 with identity (both images'
+  `org.opencontainers.image.revision` = `253ff5ad…`, with a 1.8.2 control that reads `954ab2a9…`).
+- Run 110 (upgrade 1.8.2 to 1.8.3 on chart 0.25.0, GKE, 2026-12-05): live suites 12/12, 194 checks;
+  `generatorBuild` `1.8.3-253ff5ad…` on 25 of 25; P648, P846R, P843 and the #1067 first-drift message
+  as on 1.8.2; no Ready reason that was not already seen on 1.8.2; teardown verified clean.
+- Upgrade note: `kubectl get rr` and `kubectl get rc` no longer find the generated resources
+  (oasgen-provider#1084; see the first section of the [1.8.3 release notes](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.8.3)).
+  The categories on all 50 CRDs this chart generates change from `[<kind>, restresources, rr]` and
+  `[<kind>, restconfigs, rc]` to `[restresources, rdr]` and `[restconfigs, rdc]`.
+- Other 1.8.3 changes that can reach this chart:
+  - oasgen-provider#1080: the spec-change assessment now also runs on the two observe paths that
+    assumed the resource was up to date. On this chart only an observe that returns an empty body
+    can reach it.
+  - oasgen-provider#1092: a description fix for `oneOf`/`anyOf`; no change to this chart's CRDs.
+
 ## 2026-12-02 — oasgen-provider 1.8.2 (chart 0.25.0)
 
 - Pinned oasgen-provider 1.8.2 (tag `954ab2a9`), from 1.8.1.
