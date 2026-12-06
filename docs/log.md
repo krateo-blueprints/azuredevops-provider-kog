@@ -11,6 +11,17 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## Unreleased — shared workflows 3.8.1
+
+- Moved the four `krateo-platformops/.github` reusable-workflow pins from 3.7.0 (`97f35327…`) to 3.8.1
+  (`b963a32a…`; the annotated tag 3.8.1 points at the same commit as 3.8.0). Closes #83.
+- Caller review of 3.7.0 to 3.8.1 (two commits): only `release-oci.yaml` changed among the four reusables we
+  call, and only in its body (the `values_schema_strip` step now runs through a pinned action instead of an
+  inline heredoc). The `workflow_call` inputs, secrets and permissions are unchanged, so no caller change was
+  needed. `lint-docs.yaml`, `release-notes.yaml` and `security.yml` are byte-identical.
+- Not yet exercised: release-oci and release-notes run only on a tag, so they are verified on the first tag
+  after this merges.
+
 ## 2026-12-05 — oasgen-provider 1.8.3 (chart 0.26.0)
 
 - Pinned oasgen-provider 1.8.3 ([release](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.8.3)), from 1.8.2.
