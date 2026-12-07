@@ -378,7 +378,8 @@ oasgen-provider 1.10.0 (commit `9a80e56a`, `go/rest-dynamic-controller/internal/
 4. Because the kind declares a `get`, it sets `Ready=False` with reason `NoIdentifierRecorded` and
    returns an error (`restResources.go:525-543`). That repeats on each reconcile that reaches this branch.
 
-**So the risk is one orphaned object, not a duplicate per retry**, as far as this code path goes.
+**So the risk is one orphaned object, not a duplicate per retry**, as far as this code path goes:
+the POST succeeded and only the status write failed.
 The guard in step 3 depends on those annotations or conditions being readable. The annotations
 are written by unstructured-runtime, which this chart's source reading did not cover; step 1's
 comments cite its `worker.go` (`restResources.go:1619-1630`; the stamp that closes the create is
@@ -387,6 +388,10 @@ create "would produce" a duplicate on a vendor without a uniqueness constraint, 
 accepts an identical create on `Run`, `PolicyStatus` and `CheckTask` (see the 0.76.0 entry
 below). An older release did duplicate on this path: the guard's own comment records 5 of 5 duplicated
 at Azure DevOps before it covered the annotations (`existence.go:84-87`).
+
+**A different case, not covered here:** the create response is lost, so the POST itself returns an
+error (a network failure or a timeout). The controller does not know whether Azure DevOps made the
+object. That case is described in the 0.76.0 entry below, and nothing in this section applies to it.
 
 **How to spot it.** On a CR that was just created:
 
