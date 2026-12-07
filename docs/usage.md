@@ -381,7 +381,8 @@ oasgen-provider 1.10.0 (commit `9a80e56a`, `go/rest-dynamic-controller/internal/
 **So the risk is one orphaned object, not a duplicate per retry**, as far as this code path goes.
 The guard in step 3 depends on those annotations or conditions being readable. The annotations
 are written by unstructured-runtime, which this chart's source reading did not cover; step 1's
-comments cite its `worker.go` (`restResources.go:1619-1630`; the stamp that closes the create is described at `restResources.go:1651-1655`). The same comment block says a retried
+comments cite its `worker.go` (`restResources.go:1619-1630`; the stamp that closes the create is
+described at `restResources.go:1651-1655`). The same comment block says a retried
 create "would produce" a duplicate on a vendor without a uniqueness constraint, and Azure DevOps
 accepts an identical create on `Run`, `PolicyStatus` and `CheckTask` (see the 0.76.0 entry
 below). An older release did duplicate on this path: the guard's own comment records 5 of 5 duplicated
@@ -423,13 +424,19 @@ the object (measured on 0.86.0, see the 0.86.0 entry below).
 
 **Why a `findby` cannot close this.** A `findby` must pick out one object from a spec field, and none
 of these six list endpoints can. The checks list filters by the protected resource, not by check,
-the policy list by scope and type, which many configurations share, and the run and push lists have
-no field a spec could supply. oasgen-provider cannot fix it by configuration either. It reports the
+the policy list by scope and type, which many configurations share, and the run list has no field a
+spec could supply. For the push list, `refName` plus the ref's previous commit
+(`refUpdates[].oldObjectId` in the request body) narrows it to one push in practice, but not
+reliably: a ref deleted and recreated from the all-zeros commit repeats the pair, so it is not a
+sound `findby` (reasoning, not measured). oasgen-provider cannot fix it by configuration either. It reports the
 risk when it generates the CRD, as the warning `ObserveAddressedByCreatePopulatedStatus` from
 oasgen-provider 1.10.0, on exactly these six kinds
 ([oasgen-provider#1184](https://github.com/krateo-platformops/oasgen-provider/issues/1184), open).
-This chart pins 1.8.3. Whether 1.8.3 prints the warning was not checked, but the failure path above
-exists there too (`createReachedTheVendor` is identical in 1.8.3 and 1.10.0).
+This chart pins 1.8.3, which does not print the warning: the warning first appears in 1.10.0.
+Counting `ObserveAddressedByCreatePopulatedStatus` among each release's CRD-generation warnings for
+this chart's 25 RestDefinitions (measured): 1.8.3 0 of 53, 1.9.0 0 of 56, 1.10.0 6 of 62. That
+absence is not an absence of the risk: the failure path above exists on 1.8.3 too
+(`createReachedTheVendor` is identical in 1.8.3 and 1.10.0).
 
 ### Acting on a pipeline run's outcome
 
