@@ -11,6 +11,16 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## Unreleased — orphaned-object risk documented
+
+- Added "Kinds that can leave an object behind in Azure DevOps" to `usage.md`: the six kinds
+  (`CheckTask`, `GitPush`, `PolicyBuildValidation`, `PolicyRequiredReviewers`, `PolicyStatus`, `Run`)
+  that oasgen-provider 1.10.0 flags with `ObserveAddressedByCreatePopulatedStatus`
+  ([oasgen-provider#1184](https://github.com/krateo-platformops/oasgen-provider/issues/1184)), the
+  failure sequence read from the controller source (one orphan, not a duplicate per retry), how to
+  spot it, and cleanup per kind. Docs only: no chart or pin change, nothing run against a live
+  cluster for this entry.
+
 ## Unreleased — shared workflows 3.8.1
 
 - Moved the four `krateo-platformops/.github` reusable-workflow pins from 3.7.0 (`97f35327…`) to 3.8.1

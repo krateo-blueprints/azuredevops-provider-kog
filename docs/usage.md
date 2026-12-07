@@ -343,6 +343,94 @@ Azure DevOps took a CR from `CreateRefusedPersistently` back to `Creating` with 
 `lastTransitionTime`. "Cannot observe external resource" in the controller log shows when a read
 failed.
 
+### Kinds that can leave an object behind in Azure DevOps
+
+Six kinds can end up with an object in Azure DevOps that no custom resource (CR) points to. Each one
+has a single way to look its object up, a `get` addressed by a status field that only the create
+response fills in:
+
+| Kind | `get` addressed by | Create | Azure DevOps list endpoint (all `api-version=7.1`, except the checks list, `7.1-preview.1`) |
+|---|---|---|---|
+| `CheckTask` | `status.id` | `POST pipelines/checks/configurations` | `GET pipelines/checks/configurations?resourceType=&resourceId=` |
+| `GitPush` | `status.pushId` | `POST git/repositories/{repositoryId}/pushes` | `GET git/repositories/{repositoryId}/pushes` |
+| `PolicyBuildValidation` | `status.id` | `POST policy/configurations` | `GET policy/configurations` (filters: `scope`, `policyType`) |
+| `PolicyRequiredReviewers` | `status.id` | `POST policy/configurations` | same |
+| `PolicyStatus` | `status.id` | `POST policy/configurations` | same |
+| `Run` | `status.id` | `POST pipelines/{pipelineId}/runs` | `GET pipelines/{pipelineId}/runs` |
+
+All paths sit under `https://dev.azure.com/{organization}/{project}/_apis/`. The list endpoints are
+read from the upstream specs the chart's recipes pin; the `GitPush` and `Run` rows were not called
+against a live organization for this section.
+
+**What happens, in order.** The controller sends the create and Azure DevOps accepts it. The
+controller then writes the new id into the CR's status, and that write fails (for example it loses
+a race with another writer). The object now exists and the CR does not know its id. Read from
+oasgen-provider 1.10.0 (commit `9a80e56a`, `go/rest-dynamic-controller/internal/controllers`):
+
+1. The create path logs the failed status write and reports the create as requested, so it is not
+   sent again (`restResources.go:1671-1679`, called from `restResources.go:2179`).
+2. The next observe cannot build its `get`, because the id is empty. These kinds declare no
+   `findby`, so there is no second route (`restResources.go:436-450`).
+3. The controller finds that a create was already attempted, from the `krateo.io/external-create-*`
+   annotations or the Ready condition (`existence.go:97-121`, used at `restResources.go:451`), and
+   that the last create did not fail (`existence.go:49-55`, used at `restResources.go:497`). It does
+   not report the object as absent, which is what would send a second create.
+4. Because the kind declares a `get`, it sets `Ready=False` with reason `NoIdentifierRecorded` and
+   returns an error (`restResources.go:525-543`). That repeats on each reconcile that reaches this branch.
+
+**So the risk is one orphaned object, not a duplicate per retry**, as far as this code path goes.
+The guard in step 3 depends on those annotations or conditions being readable. The annotations
+are written by unstructured-runtime, which this chart's source reading did not cover; step 1's
+comments cite its `worker.go` (`restResources.go:1619-1630`; the stamp that closes the create is described at `restResources.go:1651-1655`). The same comment block says a retried
+create "would produce" a duplicate on a vendor without a uniqueness constraint, and Azure DevOps
+accepts an identical create on `Run`, `PolicyStatus` and `CheckTask` (see the 0.76.0 entry
+below). An older release did duplicate on this path: the guard's own comment records 5 of 5 duplicated
+at Azure DevOps before it covered the annotations (`existence.go:84-87`).
+
+**How to spot it.** On a CR that was just created:
+
+- `status.id` (`status.pushId` on `GitPush`) is empty after the create was attempted, and
+  `kubectl get <kind> <name> -o jsonpath='{.status.id}'` prints nothing.
+- A Warning Event with reason `ResourceCreated` and a message that begins "the external resource
+  was created but its status could not be written". Its last words, "status will be repopulated on
+  the next reconcile", do not hold for these six kinds.
+- `Ready=False`, reason `NoIdentifierRecorded`, and a `Synced` message saying the resource "MAY
+  EXIST and be unreferenced".
+- In the controller log, an ERROR line "The create reached the vendor but its status write failed;
+  reporting the create as requested so it is not retried", followed on each reconcile by an INFO
+  line "Refusing to assume up-to-date: no identifier was ever recorded".
+
+**Clean up.** Find the object first, then pick one of the two routes. Do not delete the CR to clear
+the condition: that leaves the object behind. A plain `kubectl delete` releases the CR and keeps
+the object (measured on 0.86.0, see the 0.86.0 entry below).
+
+- **Adopt it** (measured remedy: `PolicyStatus` on 0.72.0, then again on 0.73.0, 0.74.0 and 0.76.0): write the id into the field the
+  kind's `get` reads, as in the `kubectl patch ... --subresource=status` example in the 0.71.0 known
+  issue below. `GitPush` reads `status.pushId`; writing it there was not measured.
+- **Remove it** in Azure DevOps, if the CR is also being removed. Per kind:
+  - `PolicyBuildValidation`, `PolicyRequiredReviewers`, `PolicyStatus`: list
+    `policy/configurations` (7.1), find the configuration by its type, scope and settings, and
+    `DELETE policy/configurations/{configurationId}`. A configuration carries no name.
+  - `CheckTask`: list `pipelines/checks/configurations` (7.1-preview.1) with the `resourceType` and
+    `resourceId` of the protected resource, and `DELETE pipelines/checks/configurations/{id}`. The
+    list returns every check on that resource.
+  - `Run`: list `pipelines/{pipelineId}/runs` (7.1). The chart declares no delete for `Run`, and a run
+    is history that stays when its CR is removed. Whether Azure DevOps can delete a run through the
+    pipelines API was not checked. Adopting it is the practical route.
+  - `GitPush`: list `git/repositories/{repositoryId}/pushes` (7.1), filtered by `refName` or
+    `searchCriteria.fromDate`. The chart declares no delete for it, and what undoing a push means
+    (moving the ref back) was not checked.
+
+**Why a `findby` cannot close this.** A `findby` must pick out one object from a spec field, and none
+of these six list endpoints can. The checks list filters by the protected resource, not by check,
+the policy list by scope and type, which many configurations share, and the run and push lists have
+no field a spec could supply. oasgen-provider cannot fix it by configuration either. It reports the
+risk when it generates the CRD, as the warning `ObserveAddressedByCreatePopulatedStatus` from
+oasgen-provider 1.10.0, on exactly these six kinds
+([oasgen-provider#1184](https://github.com/krateo-platformops/oasgen-provider/issues/1184), open).
+This chart pins 1.8.3. Whether 1.8.3 prints the warning was not checked, but the failure path above
+exists there too (`createReachedTheVendor` is identical in 1.8.3 and 1.10.0).
+
 ### Acting on a pipeline run's outcome
 
 `Ready=True` on a `Run` means the run exists in Azure DevOps, not that it succeeded. To act on the
