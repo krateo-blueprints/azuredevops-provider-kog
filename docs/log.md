@@ -13,6 +13,10 @@ Curated history; release notes live in GitHub Releases.
 
 ## Unreleased — orphaned-object risk documented
 
+- Corrected the `Run` RestDefinition comment in `chart/templates/rd-run.yaml`: it said a lost create
+  response is "triggered again on the next reconcile", which contradicts the measured 0.76.0 entry in
+  `usage.md` ([oasgen-provider#747](https://github.com/krateo-platformops/oasgen-provider/issues/747):
+  not sent again). Comment only: no behaviour change.
 - Added "Kinds that can leave an object behind in Azure DevOps" to `usage.md`: the six kinds
   (`CheckTask`, `GitPush`, `PolicyBuildValidation`, `PolicyRequiredReviewers`, `PolicyStatus`, `Run`)
   that oasgen-provider 1.10.0 flags with `ObserveAddressedByCreatePopulatedStatus`

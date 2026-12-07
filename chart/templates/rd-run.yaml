@@ -10,8 +10,9 @@ spec:
   resource:
     kind: Run
     # Every POST starts a NEW run (measured), so nothing in the spec identifies one: no identifiers and
-    # no findby. The CR observes its own run by status.id; a lost create response cannot be recovered
-    # and the run is triggered again on the next reconcile (oasgen-provider#503).
+    # no findby. The CR observes its own run by status.id; a lost create response is not sent again
+    # (oasgen-provider#747, measured from 0.76.0), and the CR stays at CreateOutcomeUnknown until the
+    # run it started is recovered by hand (see docs/usage.md).
     # Append-only once generated. state goes inProgress -> completed; result is succeeded, failed or
     # canceled. Ready means the run exists, whatever its result.
     additionalStatusFields:
