@@ -1,7 +1,7 @@
 ---
 type: Usage
 title: azuredevops-provider-kog — usage
-description: How to install azuredevops-provider-kog on a cluster running oasgen-provider 1.8.3, provide the Azure DevOps PAT, know what the controller logs unredacted, and migrate from the unmigrated classic provider or legacy KOG chart.
+description: How to install azuredevops-provider-kog on a cluster running oasgen-provider 1.11.0, provide the Azure DevOps PAT, know what the controller logs unredacted, and migrate from the unmigrated classic provider or legacy KOG chart.
 resource: oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog
 tags: [krateo, kog, usage, install, migration]
 timestamp: 2026-11-07T00:00:00Z
@@ -11,8 +11,8 @@ timestamp: 2026-11-07T00:00:00Z
 
 ## Prerequisites
 
-- Kubernetes **>= 1.36** (required by the oasgen-provider 1.8.3 chart).
-- oasgen-provider **1.8.3**: install the `oasgen-provider-crds` chart, then `oasgen-provider`.
+- Kubernetes **>= 1.36** (required by the oasgen-provider 1.11.0 chart).
+- oasgen-provider **1.11.0**: install the `oasgen-provider-crds` chart, then `oasgen-provider`.
   [examples/dev-cluster](../examples/dev-cluster/README.md) has the commands.
 - An Azure DevOps PAT in a Secret. The PAT goes in the Configuration's basic-auth `password`.
 
@@ -38,7 +38,9 @@ none, so read it together with `status.generatorBuild`: a build at the expected 
 generated spec because verb get supplies it" (oasgen-provider#497 tracks the "generation error:"
 wording). The others are the findby "can never match" false positive (oasgen-provider#483) on 6
 kinds (`CheckApproval`, `CheckExclusiveLock`, `CheckRequiredTemplate`, `Feed`, `Group`, `Pipeline`),
-5 of which adopt live (run 108); `CheckRequiredTemplate` adoption is UNMEASURED.
+5 of which adopt live (run 108); `CheckRequiredTemplate` adoption is UNMEASURED. The 1.11.0 static
+render prints 62 warnings, the same set as 1.10.0 (see
+[Upgrading oasgen-provider to 1.11.0](#upgrading-oasgen-provider-to-1110)).
 
 Then provide credentials and the Configurations:
 
@@ -475,13 +477,26 @@ object. That case is described in the 0.76.0 entry below, and nothing in this se
 - `status.id` (`status.pushId` on `GitPush`) is empty after the create was attempted, and
   `kubectl get <kind> <name> -o jsonpath='{.status.id}'` prints nothing.
 - A Warning Event with reason `ResourceCreated` and a message that begins "the external resource
-  was created but its status could not be written". Its last words, "status will be repopulated on
-  the next reconcile", do not hold for these six kinds.
+  was created but its status could not be written". On 1.8.3 its last words are "status will be
+  repopulated on the next reconcile", which do not hold for these six kinds. On 1.11.0 and later
+  the text for these six kinds is "the external resource was created but its status could not be
+  written (<error>); the create will not be retried and status will NOT be repopulated, because
+  every get/findby of this kind is addressed by a field only the create's response records: the
+  external resource is ORPHANED. Find it at the vendor and either reconcile it manually or delete
+  it" (read from the 1.11.0 source, `restResources.go:1688-1692`; not yet observed on a cluster).
 - `Ready=False`, reason `NoIdentifierRecorded`, and a `Synced` message saying the resource "MAY
   EXIST and be unreferenced".
-- In the controller log, an ERROR line "The create reached the vendor but its status write failed;
-  reporting the create as requested so it is not retried", followed on each reconcile by an INFO
-  line "Refusing to assume up-to-date: no identifier was ever recorded".
+- In the controller log, on 1.8.3 an ERROR line "The create reached the vendor but its status write
+  failed; reporting the create as requested so it is not retried", followed on each reconcile by an
+  INFO line "Refusing to assume up-to-date: no identifier was ever recorded". On 1.11.0 and later
+  the ERROR line for these six kinds is "The create reached the vendor but its status write failed,
+  and this kind has no route to find the object again without that status; the external resource
+  is ORPHANED. Reporting the create as requested so it is not retried, but status will NOT be
+  repopulated" (read from the 1.11.0 source, `restResources.go:1684-1687`; not yet observed on a
+  cluster). The 1.11.0 controller chooses between this text and the old one per kind
+  (`hasRecoveryRoute`, `recovery_route.go:42`, oasgen-provider issue 1203). That these six kinds
+  take the ORPHANED branch follows from reading that function against the generator's
+  `ObserveAddressedByCreatePopulatedStatus` rule, which it negates; it was not run.
 
 **Clean up.** Find the object first, then pick one of the two routes. Do not delete the CR to clear
 the condition: that leaves the object behind. A plain `kubectl delete` releases the CR and keeps
@@ -514,11 +529,12 @@ sound `findby` (reasoning, not measured). oasgen-provider cannot fix it by confi
 risk when it generates the CRD, as the warning `ObserveAddressedByCreatePopulatedStatus` from
 oasgen-provider 1.10.0, on exactly these six kinds
 ([oasgen-provider#1184](https://github.com/krateo-platformops/oasgen-provider/issues/1184), open).
-This chart pins 1.8.3, which does not print the warning: the warning first appears in 1.10.0.
+This chart pinned 1.8.3 until 0.26.0, which does not print the warning: the warning first appears in 1.10.0.
 Counting `ObserveAddressedByCreatePopulatedStatus` among each release's CRD-generation warnings for
 this chart's 25 RestDefinitions (measured): 1.8.3 0 of 53, 1.9.0 0 of 56, 1.10.0 6 of 62. That
 absence is not an absence of the risk: the failure path above exists on 1.8.3 too
-(`createReachedTheVendor` is identical in 1.8.3 and 1.10.0).
+(`createReachedTheVendor` is identical in 1.8.3 and 1.10.0). 1.11.0 changes only the message text
+of that path (oasgen-provider issue 1203), not the behaviour.
 
 ### Acting on a pipeline run's outcome
 
@@ -532,6 +548,30 @@ kubectl wait runs.azuredevops.krateo.io/<name> --for=jsonpath='{.status.result}'
 Measured in run runout1 (1.8.2, agentless pipelines): `state` `inProgress` with `result` empty, then
 `completed` with the result; `Ready` was `False`/`Creating` for about 10 s, then `True` while the run
 was still in progress. See the [log](log.md).
+
+### Upgrading oasgen-provider to 1.11.0
+
+Upgrade in the order the harness uses: `helm upgrade` `oasgen-provider-crds` to 1.11.0, then
+`oasgen-provider` to 1.11.0. Chart 0.27.0 pins it.
+
+Static evidence (chart as of main `ff63430`, rendered with `oasgen-render` from the 1.11.0 image by
+digest `sha256:45178a3d…`, build stamp `1.11.0-a4f7b9b6…`, with 1.10.0 as the control on the same
+chart; measured, no cluster involved):
+
+- `hack/render-check.py` exits 0; 0 of 50 CRDs differ from the 1.10.0 render.
+- Warnings are identical to 1.10.0, 62 in total: `FieldNotFound` 43, `FindByQueryParameterUnmapped` 9,
+  `NoStatusSchema` 2, `ResponseHasNoProperties` 2, `ObserveAddressedByCreatePopulatedStatus` 6
+  (`CheckTask`, `GitPush`, `PolicyBuildValidation`, `PolicyRequiredReviewers`, `PolicyStatus`,
+  `Run`).
+- The new detector `ObserveAddressedWithoutRecoveryRoute` has 0 findings on this chart. A planted
+  positive control on the same image fires, so the 0 is a real 0.
+- The `findby` audit finds 0 of 77 affected.
+
+One text change can reach this chart: the controller's log and Warning Event for a failed
+post-create status write on the six kinds in "Kinds that can leave an object behind in Azure
+DevOps" (oasgen-provider issue 1203). See that section for both texts.
+
+<!-- GKE regression 1.8.3 -> 1.11.0: results pending, filled in before this PR leaves draft -->
 
 ### Upgrading oasgen-provider to 1.8.3
 

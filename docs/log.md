@@ -61,6 +61,16 @@ Curated history; release notes live in GitHub Releases.
 - Not yet exercised: release-oci and release-notes run only on a tag, so they are verified on the first tag
   after this merges.
 
+## Pending regression — oasgen-provider 1.11.0 (chart 0.27.0)
+
+- Pinned oasgen-provider 1.11.0 ([release](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.11.0)), from 1.8.3.
+- Static render (1.11.0 `oasgen-render` by digest `sha256:45178a3d…`, 1.10.0 as control): render-check
+  exits 0, 0 of 50 CRDs differ, 62 warnings identical to 1.10.0; new detector
+  `ObserveAddressedWithoutRecoveryRoute` 0 findings (planted control fires); `findby` audit 0 of 77.
+- The controller's log and Event text for a failed post-create status write changes
+  (oasgen-provider issue 1203); `usage.md` gives the 1.8.3 and 1.11.0 texts.
+- <!-- GKE regression 1.8.3 -> 1.11.0: results pending, filled in before this PR leaves draft -->
+
 ## 2026-12-05 — oasgen-provider 1.8.3 (chart 0.26.0)
 
 - Pinned oasgen-provider 1.8.3 ([release](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.8.3)), from 1.8.2.
