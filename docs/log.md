@@ -17,8 +17,10 @@ Curated history; release notes live in GitHub Releases.
   ([#81](https://github.com/krateo-blueprints/azuredevops-provider-kog/issues/81)): a recommended
   chart-wide `rdc.resources` for the generated controllers (memory request 24Mi and limit 96Mi, CPU
   request 20m, no CPU limit), derived from 61.8 h of `kubectl top` readings on oasgen-provider 1.8.3
-  (controller peak 21 MiB and 18 m, sampled every ~300 s, so a lower bound). It lists what the soak
-  does not cover. Docs only: no chart or pin change, the defaults stay unset.
+  (controller peak 21 MiB and 18 m, sampled every ~300 s, so a lower bound). The soak deployed 19 of
+  the chart's 25 kinds; `CheckApproval`, `CheckRequiredTemplate`, `PullRequest`, `Queue`, `Run` and
+  `ServiceEndpointServicePrincipal` were not measured. It lists what the soak does not cover. Docs only: no chart or pin change, the
+  defaults stay unset.
 
 ## Unreleased — orphaned-object risk documented
 
