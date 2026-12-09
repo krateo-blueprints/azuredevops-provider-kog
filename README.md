@@ -49,6 +49,7 @@ See [docs/configuration.md](docs/configuration.md).
 - [docs/index.md](docs/index.md): the map
 - [docs/overview.md](docs/overview.md): how it works, decisions, phase plan
 - [docs/usage.md](docs/usage.md): install and migration
+- [docs/runbook.md](docs/runbook.md): operator runbook and alerts
 - [docs/configuration.md](docs/configuration.md): the configuration surface
 - [docs/api.md](docs/api.md): the generated CRDs
 - [docs/examples.md](docs/examples.md): examples index

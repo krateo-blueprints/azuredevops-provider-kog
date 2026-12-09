@@ -39,6 +39,7 @@ The classic provider's `ConnectorConfig` has no equivalent. Each kind gets its o
 
 - [overview](./overview.md) — how it works, the design decisions, and the phase plan.
 - [usage](./usage.md) — install, credentials, migration from the predecessors.
+- [runbook](./runbook.md) — alerts with thresholds from the soak baseline, and a step for every Ready reason.
 - [configuration](./configuration.md) — the chart values and the RestDefinition conventions.
 - [api](./api.md) — the generated CRDs.
 - [examples](./examples.md) — the runnable examples under `examples/`.
