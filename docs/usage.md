@@ -52,6 +52,11 @@ helm install azuredevops-provider-kog-config \
 
 Use a PAT scoped to one organization: global PATs stop working on 2026-12-01.
 
+### Running it in production
+
+[runbook](./runbook.md) has the alerts, with thresholds taken from the 61.8 h soak, and a step for
+every `Ready` reason. This page keeps the measured behaviour it links to.
+
 ### What the controller logs
 
 Request bodies are redacted: a value a `secretRef` resolves (the ServiceEndpoint kinds' secret

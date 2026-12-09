@@ -11,6 +11,20 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## Unreleased — operator runbook and alerts
+
+- Added [runbook](runbook.md)
+  ([#84](https://github.com/krateo-blueprints/azuredevops-provider-kog/issues/84)): alerts for
+  controller restarts, `Ready=False` by reason and duration, Warning events by reason and
+  controller `ERROR` and REST errors, each with its baseline and how the threshold was derived
+  (61.8 h clean window of the soak, chart 0.26.0 on oasgen-provider 1.8.3, 19 of 25 kinds); a step
+  for every `Ready` and `Synced` reason in oasgen-provider 1.8.3's table (that tag has
+  `docs/rdc-ready-reasons.md` and `ready-reasons.json`, not `docs/ready-reasons.md`), linking the
+  measured remedies in `usage.md` and marking those not measured. No metric exists for CR
+  conditions, events or logs in what the soak read, so those alerts are `kubectl` queries. The 13
+  container restarts in one 3.5-minute window have an unknown cause and the runbook says so. Docs
+  only: no chart or pin change.
+
 ## Unreleased — rdc.resources recommendation
 
 - Added "Resource requests and limits for the controllers" to `usage.md`

@@ -1,0 +1,383 @@
+---
+type: Runbook
+title: azuredevops-provider-kog — operator runbook and alerts
+description: What to watch and what to do when running azuredevops-provider-kog 0.26.0 on oasgen-provider 1.8.3 — alert thresholds derived from a 61.8 h soak baseline, and a step for every Ready reason the controllers can write.
+resource: oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog
+tags: [runbook, alerts, operations, ready-reasons, soak]
+timestamp: 2026-12-09T00:00:00Z
+---
+
+# Operator runbook and alerts
+
+This page is for the person who runs the provider. It covers chart **0.26.0** on oasgen-provider
+**1.8.3**: the alerts to set up, the number behind each threshold, and what to do for every `Ready`
+reason the generated controllers can write.
+
+Every threshold below comes from one measurement, the 72 h soak, and says how it was derived. Where
+nothing was measured the text says "not measured" and gives only what the upstream source states.
+
+## What the numbers are based on
+
+| | |
+|---|---|
+| Run | one soak, oasgen-provider 1.8.3, chart 0.26.0 |
+| Cluster | one 3-node GKE cluster (e2-standard-4, GKE 1.36.6), `resyncInterval` 180 s |
+| Deployed | **19 of the chart's 25 kinds**, 28 CRs (the other 6 were not deployed: `CheckApproval`, `CheckRequiredTemplate`, `PullRequest`, `Queue`, `Run`, `ServiceEndpointServicePrincipal`) |
+| Clean window | **61.8 h**: 2026-12-06T07:57:14Z to 2026-12-08T21:46:36Z, 748 fully-read samples, one every 300 s (longest gap 491 s) |
+| Not used | the last 10.2 h of the planned 72 h: the cluster API became unreachable (the billing of the test project was disabled) and every read failed |
+| Load | 10 of 11 planned controller rollouts, one node drain, 472 spec edits, one PAT re-sync, 2 of 3 drift injections |
+
+Every per-hour figure is computed by `baselines.py` over those samples (hour *i* = *t0* + *i* h to
+*t0* + *i*+1 h, 62 buckets, the last one 0.82 h long). The script (`baselines.py`, run with `python3 -I`) is in the soak harness, not in this repository; its full
+output is in the description of the pull request that added this page. A threshold of the form "above the highest hour seen" cannot
+fire on the baseline it came from, and says nothing about how quickly it catches a real fault.
+
+**One cluster, one resync interval, one Azure DevOps project, 19 kinds.** A cluster with more CRs
+produces proportionally more of the per-hour events below; scale those thresholds by CR count before
+using them. The 12 s to 58 s spec-edit latencies (472 of 472 within 240 s, p50 14.7 s, p95 22.0 s)
+scale with `resyncInterval`, not with the number of CRs.
+
+## Which condition source is readable by what
+
+- **Standard metrics (kube-state-metrics):** pod restarts, termination reasons, Deployment
+  availability. The PromQL below uses only the standard series.
+- **CR conditions (`Ready`, `Synced`):** no metric was measured, and this chart ships no
+  kube-state-metrics custom-resource configuration. The controllers can expose a Prometheus listener
+  (`rdc.metrics.port`, which oasgen-provider 1.8.3 renders, see
+  [usage](./usage.md#upgrading-oasgen-provider-to-160)), but the soak ran with it unset, so no
+  controller metric name or value was read and none is given here. Alert on conditions with the
+  `kubectl` queries below, run from a CronJob or an external check, or with your own
+  custom-resource-state configuration.
+- **Warning events and controller logs:** not metric series either. Queries are given with `kubectl`;
+  turn them into alerts with whatever event and log pipeline you run.
+
+## Quick triage
+
+CRs that are not `Ready=True`, with the reason and how long (seconds) the condition has held. Run it
+per kind, or loop over the group. The queries were syntax-checked with `jq` against a hand-made
+list; they were not run on a cluster.
+
+```sh
+for r in $(kubectl api-resources --api-group=azuredevops.krateo.io -o name | grep -v 'configurations$'); do
+  kubectl get "$r" -A -o json
+done | jq -r '.items[] | . as $o
+  | ([.status.conditions[]? | select(.type=="Ready")][0]) as $r
+  | select($r.status != "True")
+  | [$o.kind, $o.metadata.namespace, $o.metadata.name, ($r.status // "none"), ($r.reason // "none"),
+     (if $r.lastTransitionTime then ((now - ($r.lastTransitionTime|fromdateiso8601))|floor|tostring) else "none" end)]
+  | @tsv'
+```
+
+A CR with no `Ready` condition prints `none`. **Do not read the age as "time since the first
+failure" for `CreateRefusedPersistently`**: a single failed read gives `Ready` a new
+`lastTransitionTime` (see [usage](./usage.md#fixed-in-0960-one-failed-read-no-longer-restarts-the-hour-before-createrefusedpersistently)).
+
+CRs whose `Synced` is not `True`:
+
+```sh
+for r in $(kubectl api-resources --api-group=azuredevops.krateo.io -o name | grep -v 'configurations$'); do
+  kubectl get "$r" -A -o json
+done | jq -r '.items[] | . as $o
+  | select(any(.status.conditions[]?; .type=="Synced" and .status!="True"))
+  | [$o.kind, $o.metadata.namespace, $o.metadata.name,
+     ([.status.conditions[] | select(.type=="Synced")][0] | .reason + ": " + (.message // ""))] | @tsv'
+```
+
+A controller's log, one deployment per kind (`deploy/ado-<kind>-controller`, in `krateo-system` in
+the soak):
+
+```sh
+kubectl -n krateo-system logs deploy/ado-<kind>-controller --since=1h
+```
+
+The condition message never carries Azure DevOps' response body, by design (it would be readable by
+anyone who can `get` the CR). The body is logged by the controller at INFO: look for
+`vendorResponse` in the log (see [usage](./usage.md#fixed-in-0230-a-feed-re-applied-while-its-name-is-reserved-completes-by-itself)).
+
+## Alerts
+
+| # | Signal | Alert when | Baseline in the clean window (61.8 h) | How the threshold was derived |
+|---|---|---|---|---|
+| A1 | Controller container restarts | any increase | 13 restarts, all inside one 3.5-minute window (2026-12-07 07:55 to 07:59Z); 0 in the other 61 of 62 hours | baseline outside that one window is 0, so alert on any |
+| A2 | `oasgen-provider` restarts and OOM kills | any increase / any `OOMKilled` | 0 restarts, 0 `OOMKilled` flags on any pod | baseline 0, so alert on any |
+| A3 | Controller Deployment unavailable | 0 available replicas for 10 min | all 19 pods Ready 52 to 238 s after a rollout (the upper figures are inflated by a harness defect, FINAL-REPORT K2); every pod Ready within 305 s of a node drain | 10 min is about 2 x the largest value seen; a chosen margin, not a measured limit |
+| A4 | `Ready=False` with a *failed* reason (list below) | any CR, immediately | 0 of 20 944 readings | baseline 0, so alert on any |
+| A5 | `Ready` not `True`, any reason | the same CR for more than 10 min | 5 readings in 748 samples, each one sample long, 0 to 3 s after a spec edit started; none in the next sample | longest episode was shorter than one sample; 10 min exceeds both the 240 s edit bound used in the soak and the largest sample gap (491 s); a chosen margin |
+| A6 | `Synced` not `True` | the same CR for more than 10 min | 0 of 20 944 readings | baseline 0; 10 min as A5 (one 503 produces a short `Synced=False/ReconcileError`) |
+| A7 | Warning events by reason | per reason, table below | 300 events in 53 of 62 hours, 6 reasons | per reason, below |
+| A8 | Controller `ERROR` log lines | more than 4 in an hour (fleet total), and any `ownership lease` line | 40 lines (0.65/h); first 24 h 1.00/h, last 24 clean h 0.50/h; max 4 in any hour once the K4 window is removed; 15 in the K4 hour | above the highest hour seen outside the one named disturbance; the lease line has baseline 0 outside that disturbance |
+| A9 | REST-call errors | more than 2 in an hour (fleet total), and any 401 or 403 | 12 in 61.8 h (0.19/h): 11 on read, 1 on update, 0 create, 0 delete; max 2 in an hour; 0 authentication failures | above the highest hour seen; authentication baseline 0 |
+
+### A1, A2, A3: pods (PromQL, standard kube-state-metrics series)
+
+```promql
+# A1: any controller container restart. The pod name pattern is the one the soak measured.
+increase(kube_pod_container_status_restarts_total{namespace="krateo-system", pod=~"ado-.+-controller-.+"}[10m]) > 0
+
+# A2: oasgen-provider restarted, or any container in the namespace was OOM killed
+increase(kube_pod_container_status_restarts_total{namespace="krateo-system", pod=~"oasgen-provider-.+"}[10m]) > 0
+kube_pod_container_status_last_terminated_reason{namespace="krateo-system", reason="OOMKilled"} == 1
+
+# A3: a controller Deployment has no available replica for 10 minutes
+kube_deployment_status_replicas_available{namespace="krateo-system", deployment=~"ado-.+-controller"} < 1
+# with: for: 10m
+```
+
+- **Planned rollouts and drains do not trip A1.** Across 10 controller rollouts and one node drain
+  (11 windows) no restart count increased inside a window: the pods are replaced, not restarted.
+  The same increase rule over the `restartCount` series did flag the planted crash-loop control pod
+  (12 restarts) in the soak, so the rule is sensitive to a real crash loop.
+- **What the 13 restarts were is not known.** Thirteen controllers (every controller pod on 2 of the
+  3 nodes, 13 of 217 pod lives) restarted once each between 07:55:59Z and 07:59:32Z on 2026-12-07,
+  while the in-cluster path to the API server was being reset and refused (`Cannot read or write the
+  ownership lease ... connection reset by peer` / `connection refused`; the 6 controllers on the
+  unaffected node logged the first and did not restart). The probe did not capture the previous
+  container's termination reason, so **the cause is unknown**: it was not OOM, not node pressure and
+  not the outage that came 38 h later, and it is not established whether the controllers should have
+  survived it. Treat A1 as "a controller exited"; the soak cannot tell you more.
+- **When A1 fires, capture what the soak did not**, before the pod is replaced:
+  `kubectl -n krateo-system get pod <pod> -o jsonpath='{.status.containerStatuses[*].lastState.terminated}'`
+  and `kubectl -n krateo-system logs <pod> --previous`.
+- After a restart, the soak found 28 of 28 CRs `Ready` and no create call, event or id change in all
+  10 rollouts: a restart does not by itself duplicate objects (see the
+  [log](./log.md) and [usage](./usage.md) for the creates that can).
+
+### A4, A5, A6: CR conditions (no metric; `kubectl` queries)
+
+A4, failed-verdict reasons per oasgen-provider 1.8.3's `ready-reasons.json` (verdict `failed`):
+`CreateRefusedPersistently`, `DriftNotConverging`, `SpecChangeNoUpdateVerb`,
+`SpecChangeOutsideCompareScope`, `CreateUnreachable`, `CreateFailed`, `UpdateFailed`,
+`AuthorizationDenied`, `NoIdentifierRecorded`, `NoCreateVerbDeclared`, `CreateNotDeclared`,
+`CorrelationTokenMissing`, `DispatchedButNotObserved`, `CreateOutcomeUnknown`,
+`CreateOutcomeUnanswerable`, `CreateOutcomeUnresolved`, `DeletionWaitsOnCreateOutcome`. Use the
+quick-triage query and keep rows whose reason is in that list.
+
+The soak produced none of them, so for these reasons the threshold "any" rests on a baseline of
+zero and **no detection control was run for them in the soak**; the usage notes measure several of
+them in separate runs (linked per reason below).
+
+The reasons that the soak did see and that are expected after a spec edit are `Updating` (4
+readings) and `Pending` (1 reading, a `TeamProject`). `Creating` was also read on CRs that were
+being created at the start of the run, outside the window. These are what A5 is sized for. Two cases
+in the other pages will legitimately trip A5 and are not faults: a `Feed` re-applied while its name
+is reserved stays `Creating` for as long as the old feed is in the recycle bin, and a create that
+Azure DevOps refuses reads `Creating` while it is retried each resync, until `CreateRefusedPersistently`
+is reported after 1 h.
+
+### A7: Warning events
+
+```sh
+kubectl get events -A --field-selector type=Warning
+```
+
+| Reason | Total | Mean/h | Max in an hour | Hours with any | Alert | Basis |
+|---|---|---|---|---|---|---|
+| `UnmodelledKeysPresent` | 158 | 2.56 | 8 | 51 of 62 | more than 8 in an hour | highest hour seen. It is an announcement, not a fault: [usage](./usage.md) counts 20 per 25-kind live install, and in the soak it recurred in 51 of 62 hours |
+| `KubeletConfigDriftDetected` | 60 | 0.97 | 18 | 5 of 62 | do not alert | a node event that recurs every 12 h (FINAL-REPORT K4); not written by the provider |
+| `Unhealthy` | 36 | 0.58 | 18 | 5 of 62 | more than 2 in an hour outside a planned drain | 18 of the 36 are the node drain, 14 the K4 window; the other 4 occurred singly or in pairs (max 2 in an hour) |
+| `BackOff` | 34 | 0.55 | 34 | 1 of 62 | any | all 34 are from the planted crash-loop control pod, in the first 45 minutes; 0 afterwards, so the baseline for the product is 0 |
+| `CannotObserveExternalResource` | 11 | 0.18 | 2 | 9 of 62 | more than 2 in an hour | highest hour seen; each is a failed read of Azure DevOps (503 or connection reset in the retained log lines) |
+| `CannotUpdateExternalResource` | 1 | 0.02 | 1 | 1 of 62 | more than 1 in an hour | highest hour seen; baseline is one |
+| any other reason | 0 | 0 | 0 | 0 of 62 | any | baseline 0 in the window |
+
+Counts are Warning events newly seen per sample, bucketed by the sample time (300 s resolution).
+Two limits. First, the harness recorded event **reasons**, not the objects they were about, so a
+reason that is shared with a non-provider object (`Unhealthy`, `BackOff`) is attributed from the
+FINAL-REPORT's timeline, not from the object. Second, **a CR stuck at `CreateOutcomeUnknown` emits no
+Warning event** (oasgen-provider#967: the API server refuses the event for exceeding its message
+limit; see [usage](./usage.md#known-issue-a-create-interrupted-by-a-network-error-can-leave-a-cr-stuck)).
+Events cannot stand in for A4.
+
+The reasons seen in the first sample, taken while the cluster was being created (`FailedScheduling`,
+`FailedMount`, `FailedCreate`, `SchemaWarnings`, `UnsupportedSecuritySchemes` and others), are install
+noise, were taken before *t0*, and are not part of the baseline.
+
+### A8, A9: controller logs
+
+The controllers log JSON, one line per event; errors have `"level":"ERROR"`. No log metric exists in
+the chart; count in your log pipeline, or by hand:
+
+```sh
+kubectl -n krateo-system logs deploy/ado-<kind>-controller --since=1h | grep -c '"level":"ERROR"'
+```
+
+What the 40 `ERROR` lines in 61.8 h were (the harness retained the text of 35 of them as JSON, plus 3
+`leaderelection` lines in klog format, and not the remaining 2):
+
+| Message | Lines | Cause where the line states one | Hours with any |
+|---|---|---|---|
+| `Cannot read or write the ownership lease; this controller does not reconcile until it can` | 12 | 6 `connection reset by peer`, 6 `connection refused`; all inside the K4 window | 1 |
+| `Performing REST call` | 11 | 6 `connection reset by peer`, 4 `unexpected status: 503`, 1 cut before the cause | 9 |
+| `Cannot observe external resource` | 10 | 4 `unexpected status: 503`; 6 cut before the cause (each retained line stops at 600 bytes, inside `making request: Get ...: read tcp`) | 8 |
+| `Cannot update external resource` and `Updating status` (a status write that lost to a newer one) | 1 each | `Cannot update` cut before the cause | 1 each |
+
+The harness's REST-error counter, per verb: 11 on read, 1 on update, 0 on create, 0 on delete, and 0
+authentication failures. A 401 or a 403 never occurred in the window (the PAT force-sync at +28.8 h
+caused none). A 403 produces `AuthorizationDenied` (see below).
+
+## What to do for each Ready reason
+
+Verdicts are from oasgen-provider 1.8.3's `go/rest-dynamic-controller/docs/ready-reasons.json`. The
+file the task named, `docs/ready-reasons.md`, does not exist at tag 1.8.3: the same table is
+`docs/rdc-ready-reasons.md` (prose) and that JSON (data). The two disagree on two verdicts
+(`CreateRefusedPersistently` and `DriftNotConverging` read "converging" in the prose and "failed" in
+the JSON, which is the one a test checks against the code), and the prose lacks the runtime's own
+reasons, so this page follows the JSON. "Terminal" means only a definition change clears it.
+
+**Which of these can occur with this chart:** none of the chart's RestDefinitions declares a
+`dispatch` verb (searched `chart/templates`), so `CorrelationTokenMissing` and
+`DispatchedButNotObserved` cannot be written for its kinds. They are listed for completeness.
+
+### Healthy (`Ready=True`)
+
+- **`Available`**: normal. 20 939 of 20 944 readings in the soak.
+- **`AssumedUpToDate`**: the controller assumed the resource is up to date without a successful
+  read of it (the no-`findby` path, oasgen-provider#709). Match it as well as `Available` when you
+  count healthy CRs. The path that assumes because a response had no body still reports `Available`
+  and says so only in its message ([usage](./usage.md#upgrading-oasgen-provider-to-160), 0.73.0 entry).
+  0 readings in the soak.
+- **`ReconcilePaused`**: listed as healthy on `Ready`, with `Synced=False/ReconcilePaused`. Not
+  measured here, and the sources read do not say what pauses it; look in the unstructured-runtime
+  documentation.
+- **`UpdateNotDeclared`**: listed as healthy and terminal. Per the source, the runtime withholds
+  Update because the definition declares no update verb at all. Not measured.
+
+### Converging (not failed, expected to clear)
+
+- **`Updating`**: an update was issued and the next observe decides whether it took. Measured: 4
+  readings in the soak, each one sample long, cleared at the next sample; spec edits converged in
+  median 14.7 s, max 58.0 s. If it lasts past 10 min (A5), look at the controller log for the update's
+  error and at the CR for `DriftNotConverging`. Further remedies: not measured.
+- **`Pending`**: a referent the spec names has not resolved yet (the message names it), or an
+  async create or update is in flight. Measured: 1 reading, a `TeamProject` 2 s after an edit began,
+  cleared at the next sample. The source warns that two of the four code paths that set it never
+  clear by themselves (a lookup whose referent never appears, for example a typo). If the message
+  names a referent, create it or correct the name in the spec. Not measured beyond that.
+- **`Creating`**: the runtime's reason for a create. It does **not** mean a create is in flight: a
+  healthy resource can read `Creating` until the next resync. If it stays, read `Synced`: a
+  `ReconcileError` means the create is being refused, and the vendor's answer is in the controller log
+  (`vendorResponse`). A refused create that never succeeds becomes `CreateRefusedPersistently` after
+  1 h. For a `Feed` whose name is reserved, see
+  [the Feed section of usage](./usage.md#fixed-in-0230-a-feed-re-applied-while-its-name-is-reserved-completes-by-itself).
+- **`Deleting`**: the delete is in progress. A delete that fails keeps the finalizer and
+  `Ready=False/Deleting` carrying the vendor error, with `Synced=False/ReconcileError` (per oasgen-provider's reason table, citing unstructured-runtime#125). Look at the error in the CR and the controller log. Whether
+  removing the finalizer is safe is **not measured**, and a forced removal can leave the Azure DevOps
+  object behind (see [Kinds that can leave an object behind](./usage.md#kinds-that-can-leave-an-object-behind-in-azure-devops)).
+- **`Unavailable`**: the runtime's reason when the controller cannot reach or read the resource.
+  Not measured on its own; read the `Synced` message and the controller log.
+- **`ResourceNotUpToDate`**: a Secret that the update mapping references has changed since the last
+  successful write, so its value must be pushed to Azure DevOps. It clears by itself when the update
+  succeeds. The four `ServiceEndpoint*` kinds are the ones that reference a Secret
+  ([usage](./usage.md#upgrading-oasgen-provider-to-160), 0.65.0 entry). The PAT force-sync (K5) is a
+  different thing and caused no `ResourceNotUpToDate`. If it persists, the update is failing: read
+  the log.
+- **`ObserveFailed`** (`Ready=Unknown`): one read of Azure DevOps failed (a 503, for example). It is
+  momentary and the controller keeps retrying. The soak logged 11 failed reads and never caught the
+  state at its 300 s sampling. If it persists, treat it as A9.
+
+### Failed, but retried
+
+- **`CreateRefusedPersistently`**: Azure DevOps has refused the create for an hour; the controller keeps
+  re-sending it each resync (about 6 refused calls per CR per cycle, no taper, measured by a
+  consumer; see the source comments) and `Synced=False/ReconcileError` carries the error.
+  Read the vendor's answer in the controller log (`vendorResponse`) and correct the spec or the
+  Azure DevOps side that causes the refusal; the controller re-sends on every resync. **Measured:** the reason is reported from the `krateo.io/create-refused-since`
+  annotation, so a 503 no longer restarts the hour (oasgen-provider 0.96.0, see
+  [usage](./usage.md#fixed-in-0960-one-failed-read-no-longer-restarts-the-hour-before-createrefusedpersistently)).
+  Not measured: deleting the CR in this state; do not, if the object may exist (see
+  `NoIdentifierRecorded`).
+- **`CreateOutcomeUnknown`**: the controller cannot tell whether a create landed, so it neither
+  re-sends nor clears. Two causes, two remedies, both **measured**:
+  - a kind **with `findby`** (15 kinds) after a create interrupted at the network level
+    (oasgen-provider#901, open). Find the object in Azure DevOps first. If it does not exist,
+    remove the annotation: `kubectl annotate <kind> <name> krateo.io/external-create-pending-`;
+    on a CR put into the state by hand the CR was `Ready=True` 12 s later (0.90.0) with one object. If it exists, **do not** remove it
+    (that sends the create again); compare the identifying fields and report the mismatch. A delete
+    that waits is released by removing the annotation in about 1 s, and the object, if the create
+    landed, stays. Full text: [usage](./usage.md#known-issue-a-create-interrupted-by-a-network-error-can-leave-a-cr-stuck).
+  - a kind **without `findby`**, after a lost create response (`CheckTask`, `GitPush`, `PolicyBuildValidation`,
+    `PolicyRequiredReviewers`, `PolicyStatus`, `Run`; from 1.8.0 these report `CreateOutcomeUnanswerable`
+    instead): find the object, then write its id into the field the kind's `get` reads, with
+    `kubectl patch <kind> <name> --subresource=status --type=merge -p '{"status":{"id":<id>}}'`
+    (`status.pushId` on `GitPush`: not measured). Without `--subresource=status` the API server accepts
+    the patch and drops it. Measured `Ready=True` about 3 minutes later, with no new object, on
+    several releases (see the Run entries in [usage](./usage.md#upgrading-oasgen-provider-to-160)).
+- **`CreateOutcomeUnanswerable`**: from 1.8.0 the name for the case above on the six kinds without
+  `findby`. `Ready=False`, never escalates ([usage](./usage.md#upgrading-oasgen-provider-to-181)).
+  Remedy: the `status` patch above is the measured remedy for the same state under the old reason
+  `CreateOutcomeUnknown`; it was **not measured under this reason name**.
+- **`CreateOutcomeUnresolved`**: a `findby` kind's `CreateOutcomeUnknown` after the 15 minute bound,
+  with a Warning event. Measured on a `GitRepository` (1.4.0): 105 s after the bound, within one
+  resync, stayed for the 300 s observed. Same procedure as `CreateOutcomeUnknown` above; the remedy
+  was **not measured under this reason name**.
+- **`DeletionWaitsOnCreateOutcome`**: the CR is being deleted while its create's outcome is unknown.
+  The finalizer is held with no time bound. Measured on 1.4.0: removing
+  `krateo.io/external-create-pending` released it in 1 s and kept the Azure DevOps object. Look for
+  the object first; delete it yourself if you do not want it.
+- **`NoIdentifierRecorded`**: the create succeeded but no identifier was recorded, so the object
+  exists with nothing pointing at it. **Do not delete the CR** (that leaves the object behind).
+  Find the object and adopt it by writing its id into the status field (measured on `PolicyStatus`,
+  0.72.0 to 0.76.0), or remove it in Azure DevOps. [Usage](./usage.md#kinds-that-can-leave-an-object-behind-in-azure-devops)
+  has the per-kind list endpoints and the steps. In the soak: 0 CRs.
+
+### Failed, will not clear on its own
+
+- **`SpecChangeNoUpdateVerb`**, **`SpecChangeOutsideCompareScope`**: a spec edit this kind cannot
+  apply (no update verb, or the field is outside the kind's `compareScope`). Nothing was sent to Azure
+  DevOps. **Revert the edit**: `Ready` cleared in 7 s when measured (run d1055). Or change the kind
+  in the RestDefinition (declare an update verb, or widen `compareScope`). The message names the
+  field and the generation. An edit made before an upgrade to 1.8.1 is not reported
+  ([usage](./usage.md#upgrading-oasgen-provider-to-181)). Measured case: `Queue`,
+  `spec.authorizePipelines` edited after creation. `Synced` stays `True`.
+- **`DriftNotConverging`**: the same difference has been reported and the same update issued five
+  checks in a row; the controller stops issuing it. At most 4 updates were sent (measured by two
+  fleets, per the upstream document). The message names the field and the usual remedy: a
+  `responseTransform` on the observe verb in the RestDefinition, a request/response shape
+  divergence. The count in the message is checks, not writes. On this chart it was measured as a
+  consequence of a fractional `validDuration` on 0.92.0 and 0.93.0 (fixed in 0.94.0). Other
+  remedies: not measured.
+- **`AuthorizationDenied`** (also on `Synced`): Azure DevOps answered 403 and the response carried no
+  retry signal; the controller stops issuing that verb. Per the source, the remedy is a credential or
+  policy change: check the PAT's scopes for the kind and rotate it. The reason names the verb; the
+  vendor's explanation is in the controller log, not the condition. A 401 is deliberately not in this
+  family. **Not measured**: the soak saw no 403, and no run in these docs produced one.
+- **`CreateFailed`**, **`UpdateFailed`**: the verb was attempted and cannot succeed as declared; per
+  the source the only cause today is an endpoint the host policy refuses (an allowlist), which
+  an operator clears by editing the allowlist or the definition. Not measured.
+- **`CreateUnreachable`**: the kind's only write verb is a create, and its `findby` matches, so no
+  pass can reach the create. A declaration fault: change the RestDefinition (identifiers the
+  `findby` response does not carry, or a `dispatch` verb). Not measured.
+- **`NoCreateVerbDeclared`** (also on `Synced`), **`CreateNotDeclared`**: the OAS declares no create
+  verb, so an absent resource cannot be created. A declaration fault: add a create verb, or
+  create the object by hand and let the CR observe it. Not measured.
+- **`CorrelationTokenMissing`**, **`DispatchedButNotObserved`**: dispatch verbs only; none of this
+  chart's kinds declares one.
+
+### The `Synced` condition
+
+- **`ReconcileSuccess`**: normal.
+- **`ReconcileError`**: the CR is failing. A `Ready` verdict of converging on a long retry does not
+  turn into failed with time, so alert on `Synced` and not on the age of `Ready` (A6). The message
+  has the reason; the vendor's response body is in the controller log.
+- **`ReconcilePaused`**, **`ReconcileDeferred`**: not measured; the sources read do not describe them.
+- **`ManagementPolicyInvalid`**, **`DeletionPolicyInvalid`**: the CR carries an invalid management
+  policy (`krateo.io/management-policy`) or deletion policy; per the upstream table an invalid
+  management policy makes the CR observe-only. Correct the policy on the CR. Not measured on a CR.
+  (On a RestDefinition the first reads `Synced=False/ManagementPolicyInvalid`; this chart's
+  RestDefinitions carry no annotations, and all 25 were `Ready=True` and `Synced=True` on 0.96.0.)
+
+### Other condition types
+
+`Observed` (`ResponseObtained` or `NoResponseBody`) and `ResolverDigestRecorded` (`DigestRecorded` or
+`DigestFieldAbsent`) are the controller's own and do not affect `Ready`. A parent that reads only
+`Ready` and `Synced` does not see them. No alert is derived from them; the soak did not read them.
+
+## What to do first, in any case
+
+1. Run the quick-triage query and read the reason of every CR it prints.
+2. Read `Synced`'s message on the same CR, then the controller log
+   (`deploy/ado-<kind>-controller`) around the CR's name.
+3. **Do not delete a CR to clear a condition.** For a kind that can leave an object behind in Azure
+   DevOps, a plain delete releases the CR and keeps the object.
+4. If a controller restarted (A1), capture the previous container's state and log before doing
+   anything else (see above).
