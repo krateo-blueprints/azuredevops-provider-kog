@@ -65,6 +65,76 @@ change and its tests. Clusters still on 0.56.0 or earlier log both unredacted.
 Keep `connector-verbose` off outside debugging regardless, and give read access to the controller
 logs only to those who may read the Secrets.
 
+### Resource requests and limits for the controllers
+
+The generated controllers run **BestEffort** by default: `rdc.resources` is `{}` in the
+oasgen-provider chart (checked at 1.8.3), so the pods have no requests or limits. The value is
+**chart-wide**: oasgen-provider renders one `resources:` block into every generated controller
+Deployment, so one setting applies to all kinds. Per-kind limits are tracked upstream in
+[oasgen-provider#1096](https://github.com/krateo-platformops/oasgen-provider/issues/1096).
+
+Measured on oasgen-provider 1.8.3 with this chart's 19 controller kinds (28 CRs, 1 to 3 per kind,
+`resyncInterval` 180 s) over a clean 61.8 h window: 472 spec edits, 10 controller rollouts and 1
+node drain. Readings are `kubectl top` every ~300 s (748 ticks). Max and p99 are over every reading
+of every pod of that kind (11 to 12 pod lives per kind):
+
+| Pod | Memory max (MiB) | Memory p99 (MiB) | CPU max (m) | CPU p99 (m) |
+|---|---|---|---|---|
+| Highest controller kind per column | 21 | 21 | 18 | 11 |
+| Lowest controller kind per column | 15 | 14 | 5 | 4 |
+| All 19 controller kinds pooled | 21 | 20 | 18 | 8 |
+| oasgen-provider itself | 47 | 47 | 53 | 38 |
+
+Memory did not grow: the median slope per kind was 0.000 MiB/h, and no container was OOMKilled.
+
+**Recommended `rdc.resources`:**
+
+| Field | Value | Derivation |
+|---|---|---|
+| `requests.memory` | `24Mi` | The highest per-kind p99 (21 MiB), rounded up to a multiple of 8. |
+| `limits.memory` | `96Mi` | 4 times the highest measured max (21 MiB), rounded up to a multiple of 32. Memory is not compressible, so crossing the limit kills the pod. The 4x margin is a judgement, not a measurement: it covers the sampling gap, larger responses and more CRs than were tested. |
+| `requests.cpu` | `20m` | About twice the highest per-kind p99 (11 m), and above the highest measured max (18 m). |
+| `limits.cpu` | none | The controllers are bursty and idle in between (p99 at most 11 m). A CPU limit throttles bursts, which slows reconciles and rollouts, and protects nothing here: an unlimited pod can only use what the node has free. |
+
+Set it on the oasgen-provider chart, not on this one:
+
+```yaml
+# values.yaml for the oasgen-provider chart
+rdc:
+  resources:
+    requests:
+      cpu: 20m
+      memory: 24Mi
+    limits:
+      memory: 96Mi
+```
+
+```sh
+helm upgrade oasgen-provider oci://ghcr.io/krateo-platformops/charts/oasgen-provider \
+  --version 1.8.3 --namespace krateo-system -f values.yaml
+```
+
+Without `-f` or `--reuse-values`, an upgrade drops earlier overrides, as with `rdc.env`. Changing
+`rdc.resources` changes the controller Deployments, so expect every generated controller to roll
+once. That rollout was **not measured** for this setting, and neither was running the controllers
+with these values: the soak ran them BestEffort.
+
+**What the measurements do not cover:**
+
+- **Sampling.** Ticks are about 300 s apart, so a spike shorter than that is invisible. The max of
+  the samples is a lower bound on the true peak, which is one reason the limit is a multiple of it.
+  `kubectl top` also reports whole MiB and whole millicores.
+- **Larger CR counts.** Each kind had 1 to 3 CRs. Memory per CR was not measured, so a kind with
+  hundreds of CRs may need more than 96Mi. Raise the limit before you scale a kind up.
+- **Vendor slowness.** The soak ran against a responsive Azure DevOps. Slow or large responses
+  were not exercised.
+- **Startup bursts shorter than 300 s.** A controller's first minutes after a rollout are covered
+  only by whatever ticks fell in them.
+- **oasgen-provider after 1.8.3.** Nothing here was measured on a later version, and a new
+  rest-dynamic-controller image can change the footprint.
+- **oasgen-provider itself.** Its numbers are in the table for reference only. `rdc.resources`
+  does not apply to it; it has its own top-level `resources` value, left unset here.
+
 ### Known issue: a create interrupted by a network error can leave a CR stuck
 
 **Affects chart 0.12.0 and later** (oasgen-provider 0.76.0 onward; the code involved is present
