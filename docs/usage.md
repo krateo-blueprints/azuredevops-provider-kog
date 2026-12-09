@@ -73,16 +73,18 @@ oasgen-provider chart (checked at 1.8.3), so the pods have no requests or limits
 Deployment, so one setting applies to all kinds. Per-kind limits are tracked upstream in
 [oasgen-provider#1096](https://github.com/krateo-platformops/oasgen-provider/issues/1096).
 
-Measured on oasgen-provider 1.8.3 with this chart's 19 controller kinds (28 CRs, 1 to 3 per kind,
+Measured on oasgen-provider 1.8.3 with 19 of this chart's 25 controller kinds (28 CRs, 1 to 3 per kind,
 `resyncInterval` 180 s) over a clean 61.8 h window: 472 spec edits, 10 controller rollouts and 1
 node drain. Readings are `kubectl top` every ~300 s (748 ticks). Max and p99 are over every reading
-of every pod of that kind (11 to 12 pod lives per kind):
+of every pod of that kind (11 to 12 pod lives per kind). The soak did not deploy 6 kinds, so they are
+unmeasured: `CheckApproval`, `CheckRequiredTemplate`, `PullRequest`, `Queue`, `Run` and
+`ServiceEndpointServicePrincipal`. The recommendation below is an extrapolation for them:
 
 | Pod | Memory max (MiB) | Memory p99 (MiB) | CPU max (m) | CPU p99 (m) |
 |---|---|---|---|---|
 | Highest controller kind per column | 21 | 21 | 18 | 11 |
 | Lowest controller kind per column | 15 | 14 | 5 | 4 |
-| All 19 controller kinds pooled | 21 | 20 | 18 | 8 |
+| All 19 measured controller kinds pooled | 21 | 20 | 18 | 8 |
 | oasgen-provider itself | 47 | 47 | 53 | 38 |
 
 Memory did not grow: the median slope per kind was 0.000 MiB/h, and no container was OOMKilled.
