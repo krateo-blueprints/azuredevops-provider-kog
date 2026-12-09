@@ -1,5 +1,5 @@
 # azuredevops-provider-kog — LLM doc index
-# A Krateo KOG provider (oasgen-provider 1.8.3) exposing Azure DevOps REST resources as
+# A Krateo KOG provider (oasgen-provider 1.11.0) exposing Azure DevOps REST resources as
 # azuredevops.krateo.io Kubernetes kinds. The chart ships RestDefinitions + trimmed OpenAPI documents
 # only (no image, no plugin). Status: Phase 2c — GitRepository, GitPush, Pipeline, PipelinePermission,
 # TeamProject, Environment, Queue, CheckApproval, CheckExclusiveLock, CheckRequiredTemplate, CheckTask,
@@ -17,7 +17,7 @@ docs/api.md: the generated CRDs, version derivation, Phase 1 kinds' spec/status 
 docs/examples.md: index of runnable examples
 docs/release.md: one plain-semver tag -> preflight (semver, lint passed, token set) -> both charts to GHCR -> same bytes pulled back -> krateo-blueprints helm index, operators channel
 docs/log.md: curated history
-examples/dev-cluster/README.md: local kind cluster with oasgen-provider 1.8.3 and the ADO PAT Secret
+examples/dev-cluster/README.md: local kind cluster with oasgen-provider 1.11.0 and the ADO PAT Secret
 examples/repository-pipeline/README.md + 1..5-*.yaml: GitRepository -> GitPush x2 -> Pipeline -> PipelinePermission, with delete semantics
 README.md: the repo front door
 chart/Chart.yaml: chart metadata; version is the CHART_VERSION placeholder
