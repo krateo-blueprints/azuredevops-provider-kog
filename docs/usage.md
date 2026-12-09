@@ -96,6 +96,8 @@ unmeasured: `CheckApproval`, `CheckRequiredTemplate`, `PullRequest`, `Queue`, `R
 
 Memory did not grow: the median slope per kind was 0.000 MiB/h, and no container was OOMKilled.
 
+These measurements are from oasgen-provider 1.8.3; they have not been repeated on 1.11.0 and are pending re-measurement there. <!-- GKE regression 1.8.3 -> 1.11.0: results pending; re-measure rdc.resources -->
+
 **Recommended `rdc.resources`:**
 
 | Field | Value | Derivation |

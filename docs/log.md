@@ -69,6 +69,13 @@ Curated history; release notes live in GitHub Releases.
   `ObserveAddressedWithoutRecoveryRoute` 0 findings (planted control fires); `findby` audit 0 of 77.
 - The controller's log and Event text for a failed post-create status write changes
   (oasgen-provider issue 1203); `usage.md` gives the 1.8.3 and 1.11.0 texts.
+- `runbook.md` reviewed against the 1.11.0 source (not a cluster). Replaced or extended 1.8.3 text:
+  the verdict source (1.8.3 `ready-reasons.json`; 1.11.0 `ready-reasons.md`, the JSON no longer carries
+  `verdict` or `terminal`); the reason set (no `Ready` reason added or removed; 18 runtime reasons moved to
+  `_inheritedFrom`; added `Synced/CreateFailed` and the `UpdateBodyComplete` type with four reasons); the
+  `terminal` classification of `CreateRefusedPersistently` (false at 1.8.3, true at 1.11.0, a classification
+  change only, no behaviour claim); the orphaned-object Warning Event text (1.8.3 text kept, 1.11.0 text added
+  as read from source). A1 to A9 and the `rdc.resources` figures stay as measured on 1.8.3, pending the regression.
 - <!-- GKE regression 1.8.3 -> 1.11.0: results pending, filled in before this PR leaves draft -->
 
 ## 2026-12-05 — oasgen-provider 1.8.3 (chart 0.26.0)
