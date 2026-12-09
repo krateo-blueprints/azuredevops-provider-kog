@@ -217,12 +217,12 @@ caused none). A 403 produces `AuthorizationDenied` (see below).
 
 ## What to do for each Ready reason
 
-Verdicts are from oasgen-provider 1.8.3's `go/rest-dynamic-controller/docs/ready-reasons.json`. The
-file the task named, `docs/ready-reasons.md`, does not exist at tag 1.8.3: the same table is
-`docs/rdc-ready-reasons.md` (prose) and that JSON (data). The two disagree on two verdicts
-(`CreateRefusedPersistently` and `DriftNotConverging` read "converging" in the prose and "failed" in
-the JSON, which is the one a test checks against the code), and the prose lacks the runtime's own
-reasons, so this page follows the JSON. "Terminal" means only a definition change clears it.
+Verdicts are from oasgen-provider 1.8.3's `go/rest-dynamic-controller/docs/ready-reasons.json`, the
+gated source for that tag (the oasgen-provider tests check it against the code). The repo-root
+`docs/rdc-ready-reasons.md` is an ungated prose copy: it says "converging" for
+`CreateRefusedPersistently` and `DriftNotConverging`, and it is stale. In later oasgen releases the
+verdict lives in `go/rest-dynamic-controller/docs/ready-reasons.md`. Do not derive the verdict from
+`clearsBy`: it says what clears a row, not the verdict word. "Terminal" means only a definition change clears it.
 
 **Which of these can occur with this chart:** none of the chart's RestDefinitions declares a
 `dispatch` verb (searched `chart/templates`), so `CorrelationTokenMissing` and
