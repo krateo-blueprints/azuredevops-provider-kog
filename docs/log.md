@@ -11,6 +11,24 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## Unreleased — shared workflows 3.10.2, pinned-uses 1.15.2
+
+- Moved the four `krateo-platformops/.github` reusable-workflow pins from 3.8.1 (`b963a32a…`) to 3.10.2
+  (`2be040f3…`, a lightweight tag), and `krateo-blueprints/charts` `pinned-uses.yaml` from 1.15.0
+  (`bc8cda33…`) to 1.15.2 (`b93c2a34…`), via Dependabot #97–#101.
+- Ancestry: both compares from our old pin to the new tag read `status=ahead`, `behind_by=0` (28 and 16
+  commits).
+- Caller review of 3.8.1 to 3.10.2: `lint-docs.yaml`, `release-notes.yaml` and `security.yml` are
+  byte-identical (same blob SHAs). `release-oci.yaml` keeps the same `workflow_call` inputs and secret
+  (`charts_publish_token`); its body changes are internal: nested pins for chart-images, release-preflight,
+  index-gate and publish-chart moved to newer main commits, an internal env var was renamed, the non-auto
+  index artifact is now named `release-oci-index-<channel>`, and comments were added. No caller change
+  needed.
+- `pinned-uses` 1.15.2 ran green on its PR and on main (7792c55).
+- Not yet exercised: release-oci and release-notes run only on a tag, so they are verified on the first tag
+  after this merges.
+- The prose in `release-oci.yaml` no longer names a version, so a Dependabot bump cannot leave it stale.
+
 ## Unreleased — operator runbook and alerts
 
 - Added [runbook](runbook.md)
