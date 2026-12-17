@@ -1,7 +1,7 @@
 ---
 type: Usage
 title: azuredevops-provider-kog — usage
-description: How to install azuredevops-provider-kog on a cluster running oasgen-provider 1.11.0, provide the Azure DevOps PAT, know what the controller logs unredacted, and migrate from the unmigrated classic provider or legacy KOG chart.
+description: How to install azuredevops-provider-kog on a cluster running oasgen-provider 1.16.0, provide the Azure DevOps PAT, know what the controller logs unredacted, and migrate from the unmigrated classic provider or legacy KOG chart.
 resource: oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog
 tags: [krateo, kog, usage, install, migration]
 timestamp: 2026-11-07T00:00:00Z
@@ -11,8 +11,8 @@ timestamp: 2026-11-07T00:00:00Z
 
 ## Prerequisites
 
-- Kubernetes **>= 1.36** (required by the oasgen-provider 1.11.0 chart).
-- oasgen-provider **1.11.0**: install the `oasgen-provider-crds` chart, then `oasgen-provider`.
+- Kubernetes **>= 1.36** (required by the oasgen-provider 1.16.0 chart).
+- oasgen-provider **1.16.0**: install the `oasgen-provider-crds` chart, then `oasgen-provider`.
   [examples/dev-cluster](../examples/dev-cluster/README.md) has the commands.
 - An Azure DevOps PAT in a Secret. The PAT goes in the Configuration's basic-auth `password`.
 
@@ -40,7 +40,8 @@ wording). The others are the findby "can never match" false positive (oasgen-pro
 kinds (`CheckApproval`, `CheckExclusiveLock`, `CheckRequiredTemplate`, `Feed`, `Group`, `Pipeline`),
 5 of which adopt live (run 108); `CheckRequiredTemplate` adoption is UNMEASURED. The 1.11.0 static
 render prints 62 warnings, the same set as 1.10.0 (see
-[Upgrading oasgen-provider to 1.11.0](#upgrading-oasgen-provider-to-1110)).
+[Upgrading oasgen-provider to 1.11.0](#upgrading-oasgen-provider-to-1110)). The 1.16.0 render of
+chart 0.28.0 prints 64 (see [Upgrading oasgen-provider to 1.16.0](#upgrading-oasgen-provider-to-1160)).
 
 Then provide credentials and the Configurations:
 
@@ -362,6 +363,47 @@ the change is applied, later.
 - **Upstream:** unstructured-runtime#149, open, with no fix in progress.
   <https://github.com/krateo-platformops/unstructured-runtime/issues/149>
 
+### Known issue: a Queue created by pool name before the pool exists can stall (oasgen-provider#1302)
+
+**A static reading of the `Queue` RestDefinition against the oasgen-provider 1.16.0 documentation;
+this was not measured on a cluster.** It applies to `Queue` only: it is the one kind in this chart
+that declares a `dependentLookup` (`poolId`, which turns `spec.pool.name` into a pool id).
+
+On 1.16.0 a `Queue` whose `spec.pool.name` names a pool that does not yet exist when the CR is applied
+can latch. The `poolId` lookup is referenced only by the `create` `fieldMapping`
+(`chart/templates/rd-queue.yaml`), not by `get` or `findby`. oasgen-provider 1.16.0 resolves a read
+verb's dependent lookups only when that verb's own `fieldMapping` references them, so observe resolves
+nothing, reports the queue absent, and dispatches a create whose lookup then has no referent. This is
+the condition oasgen-provider's 1.16.0 `docs/log.md` ("Known issue: a resource whose dependency was
+created after it can stall, reporting "up to date" (issue 1302)") says 1.16.0 does not narrow.
+
+- **Symptom** (from that entry): `Ready=False` with reason `Pending`; the controller logs
+  `External resource is up to date` indefinitely for a resource that was never created; `delete` on
+  it wedges, reporting `DeletionWaitsOnCreateOutcome`. No error is logged.
+- **Not affected:** a `Queue` that sets `spec.pool.id`. The lookup carries the guard
+  `when: customResourceFieldAbsent spec.pool.id`, so it never runs for that CR. A `Queue` whose pool
+  already exists when the CR is applied is not in the condition either, since the lookup then has a
+  referent. That second statement is reasoning, not measurement.
+- **Separate limit on the pool-name route:** the lookup cannot send a static `api-version` query
+  parameter (oasgen-provider#508, open at the time of writing); see the comment in
+  `chart/templates/rd-queue.yaml`. Setting `spec.pool.id` avoids both.
+- **Clearing it.** The two routes, quoted verbatim from oasgen-provider 1.16.0 `docs/log.md`:
+
+  > | route | effect |
+  > |---|---|
+  > | remove `krateo.io/external-create-pending` | does **not** enter create recovery, so it cannot dispatch a second create |
+  > | remove `krateo.io/external-create-not-requested` | enters create recovery; before runtime v1.51.1 that could dispatch a second create |
+  >
+  > **Confirm the external resource does not exist before clearing either.** On POST-created kinds a second
+  > create can attempt a duplicate. Against Keystone 29.1.0 every such duplicate was refused with 409,
+  > leaving one object -- but that refusal is **Keystone's own uniqueness rule, not a guarantee from this
+  > chart, which pins no Keystone version**. Verify the object count at the vendor after clearing rather than
+  > assuming either outcome.
+
+  For a `Queue`, confirm in the project's agent queues that none with that name exists before clearing
+  either annotation.
+- **Upstream:** oasgen-provider#1302. <https://github.com/krateo-platformops/oasgen-provider/issues/1302>
+
 ### Fixed in 0.98.0: a refused create is checked for an existing object before it is retried
 
 Up to 0.97.0, in every oasgen-provider release its maintainers checked (0.80.0 to 0.96.0), a create
@@ -555,6 +597,36 @@ kubectl wait runs.azuredevops.krateo.io/<name> --for=jsonpath='{.status.result}'
 Measured in run runout1 (1.8.2, agentless pipelines): `state` `inProgress` with `result` empty, then
 `completed` with the result; `Ready` was `False`/`Creating` for about 10 s, then `True` while the run
 was still in progress. See the [log](log.md).
+
+### Upgrading oasgen-provider to 1.16.0
+
+Upgrade in the order the harness uses: `helm upgrade` `oasgen-provider-crds` to 1.16.0, then
+`oasgen-provider` to 1.16.0. Chart 0.28.0 pins it, stacked on chart 0.27.0 (1.11.0).
+
+<!-- TODO(0.28.0 release): release date, filled in when the tag is cut -->
+
+What changes for an operator, from the oasgen-provider 1.16.0 render of this chart (static, no
+cluster; `oasgen-render` from the 1.16.0 image, `hack/render-check.py` exits 0, 25 of 25
+RestDefinitions render, 0 errors, 64 warnings):
+
+- **observedGeneration on every status.** All 25 status CRDs gain
+  `status.conditions[].observedGeneration` (integer, the `.metadata.generation` the condition was set
+  from). It is additive; a condition written by an older controller simply lacks it.
+- **PullRequest findby now walks pages.** `PullRequest` declared a findby with no pagination block
+  although the list operation takes `$skip` and `$top`, so it read exactly one page: a pull request
+  past the first page was reported absent and created again. oasgen-provider 1.16.0 warns about that
+  shape (`FindByPaginationNotDeclared`), and the chart now declares `pagination` of type
+  `offsetLimit` (`$skip` from 0, `$top` 100, ended by an empty page, at most 100 pages). The count
+  of 64 warnings is the 65 of an unmodified chart on 1.16.0 minus this one.
+- **Warnings.** 64 on 1.16.0, against 62 on 1.11.0. The 1.16.0 detector
+  `ObserveAddressedWithoutRecoveryRoute` has 0 findings on this chart.
+- **A known issue to read before upgrading a cluster that creates `Queue` CRs by pool name:**
+  [a Queue created by pool name before the pool exists can stall](#known-issue-a-queue-created-by-pool-name-before-the-pool-exists-can-stall-oasgen-provider1302)
+  (oasgen-provider#1302, static reading).
+
+<!-- TODO(0.28.0 release): GKE regression 1.11.0 -> 1.16.0 results, filled in before this PR leaves draft -->
+<!-- TODO(0.28.0 release): create-only fields documentation (#91), pending live measurements -->
+<!-- TODO(0.28.0 release): rename documentation, pending live measurements -->
 
 ### Upgrading oasgen-provider to 1.11.0
 
