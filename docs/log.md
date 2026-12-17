@@ -87,7 +87,7 @@ Curated history; release notes live in GitHub Releases.
   `oasgen-render` image: 65 warnings without the block (the warning fires on `PullRequest` only), 64 with it.
 - Known issue added to usage: oasgen-provider#1302 on `Queue` (static reading, not measured).
 - <!-- TODO(0.28.0 release): release date -->
-- <!-- TODO(0.28.0 release): GKE regression 1.11.0 -> 1.16.0 results, filled in before this PR leaves draft -->
+- <!-- TODO(0.28.0 release): live regression 1.11.0 -> 1.16.0 results, filled in before this PR leaves draft -->
 - <!-- TODO(0.28.0 release): create-only fields (#91) and rename documentation, pending live measurements -->
 
 ## 2026-12-17 — oasgen-provider 1.11.0 (chart 0.27.0)

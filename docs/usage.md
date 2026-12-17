@@ -363,30 +363,38 @@ the change is applied, later.
 - **Upstream:** unstructured-runtime#149, open, with no fix in progress.
   <https://github.com/krateo-platformops/unstructured-runtime/issues/149>
 
-### Known issue: a Queue created by pool name before the pool exists can stall (oasgen-provider#1302)
+### Known issue: a Queue created by pool name does not work today (oasgen-provider#508), and a latent stall follows its fix (oasgen-provider#1302)
 
-**A static reading of the `Queue` RestDefinition against the oasgen-provider 1.16.0 documentation;
-this was not measured on a cluster.** It applies to `Queue` only: it is the one kind in this chart
-that declares a `dependentLookup` (`poolId`, which turns `spec.pool.name` into a pool id).
+**A static reading of the `Queue` RestDefinition and of the oasgen-provider 1.16.0 source and
+`docs/log.md`; none of it was measured on a cluster. It is to be measured on the next live run.** It
+applies to `Queue` only: it is the one kind in this chart that declares a `dependentLookup` (`poolId`,
+which turns `spec.pool.name` into a pool id).
 
-On 1.16.0 a `Queue` whose `spec.pool.name` names a pool that does not yet exist when the CR is applied
-can latch. The `poolId` lookup is referenced only by the `create` `fieldMapping`
-(`chart/templates/rd-queue.yaml`), not by `get` or `findby`. oasgen-provider 1.16.0 resolves a read
-verb's dependent lookups only when that verb's own `fieldMapping` references them, so observe resolves
-nothing, reports the queue absent, and dispatches a create whose lookup then has no referent. This is
-the condition oasgen-provider's 1.16.0 `docs/log.md` ("Known issue: a resource whose dependency was
-created after it can stall, reporting "up to date" (issue 1302)") says 1.16.0 does not narrow.
+**1. A pool name does not work today (oasgen-provider#508, open).** A dependent lookup cannot send a
+static query parameter, and the pools endpoint requires `api-version`, so on 1.16.0 the `poolId` lookup
+request is expected to fail (`missing query parameter: api-version`; `restclient.go:255` and `:890` at
+tag 1.16.0 still validate every call, and `lookup_runner.go` builds the lookup's query only from the
+lookup's own parameters). The create path at `restResources.go:2080` branches only on the typed
+referent-missing error, which `lookup_runner.go:366` constructs only when a lookup found no matching
+item. Any other lookup error, this one included, returns as an ordinary create error. What an operator
+would see: `Ready=False`, a Warning event and a controller ERROR line naming the failed lookup, and the
+`krateo.io/external-create-failed` annotation (the runtime writes it; that write was read from the
+oasgen-provider log, not from the runtime source). It fails loudly. The `krateo.io/external-create-not-requested`
+annotation is not set on this path, so the stall below is not armed. See the comment in
+`chart/templates/rd-queue.yaml`.
+
+**2. The stall that becomes reachable once #508 is fixed (oasgen-provider#1302).** Then a `Queue`
+applied **before its pool exists** can latch. The `poolId` lookup is referenced only by the `create`
+`fieldMapping`, not by `get` or `findby`. oasgen-provider 1.16.0 resolves a read verb's dependent
+lookups only when that verb's own `fieldMapping` references them, so observe resolves nothing, reports
+the queue absent, and dispatches a create whose lookup finds no pool. This is the condition that
+oasgen-provider 1.16.0 `docs/log.md` ("Known issue: a resource whose dependency was created after it
+can stall, reporting "up to date" (issue 1302)") says 1.16.0 narrows but does not remove for a kind
+whose lookup is declared on `create` only.
 
 - **Symptom** (from that entry): `Ready=False` with reason `Pending`; the controller logs
-  `External resource is up to date` indefinitely for a resource that was never created; `delete` on
-  it wedges, reporting `DeletionWaitsOnCreateOutcome`. No error is logged.
-- **Not affected:** a `Queue` that sets `spec.pool.id`. The lookup carries the guard
-  `when: customResourceFieldAbsent spec.pool.id`, so it never runs for that CR. A `Queue` whose pool
-  already exists when the CR is applied is not in the condition either, since the lookup then has a
-  referent. That second statement is reasoning, not measurement.
-- **Separate limit on the pool-name route:** the lookup cannot send a static `api-version` query
-  parameter (oasgen-provider#508, open at the time of writing); see the comment in
-  `chart/templates/rd-queue.yaml`. Setting `spec.pool.id` avoids both.
+  `External resource is up to date` indefinitely for a queue that was never created; `delete` on it
+  wedges, reporting `DeletionWaitsOnCreateOutcome`. No error is logged.
 - **Clearing it.** The two routes, quoted verbatim from oasgen-provider 1.16.0 `docs/log.md`:
 
   > | route | effect |
@@ -402,7 +410,12 @@ created after it can stall, reporting "up to date" (issue 1302)") says 1.16.0 do
 
   For a `Queue`, confirm in the project's agent queues that none with that name exists before clearing
   either annotation.
-- **Upstream:** oasgen-provider#1302. <https://github.com/krateo-platformops/oasgen-provider/issues/1302>
+
+**3. `spec.pool.id` avoids both.** A `Queue` that sets `spec.pool.id` never runs the lookup, because of
+the guard `when: customResourceFieldAbsent spec.pool.id`. Use it.
+
+- **Upstream:** oasgen-provider#508 and oasgen-provider#1302.
+  <https://github.com/krateo-platformops/oasgen-provider/issues/1302>
 
 ### Fixed in 0.98.0: a refused create is checked for an existing object before it is retried
 
@@ -618,13 +631,22 @@ RestDefinitions render, 0 errors, 64 warnings):
   shape (`FindByPaginationNotDeclared`), and the chart now declares `pagination` of type
   `offsetLimit` (`$skip` from 0, `$top` 100, ended by an empty page, at most 100 pages). The count
   of 64 warnings is the 65 of an unmodified chart on 1.16.0 minus this one.
+- **Do not roll back past oasgen-provider 1.8.2.** oasgen-provider 1.16.0 moves provider-runtime to
+  v1.34.0, whose default finalizer is `managedresource.krateo.io/finalizer`. From the oasgen-provider
+  1.16.0 `docs/log.md` (issue 1285), read, not run: a build with a provider-runtime older than v1.27.0
+  cannot remove it and deletes hang in `Terminating` with no event. provider-runtime is v1.27.0 in
+  oasgen-provider 1.8.2, 1.8.3, 1.11.0 and 1.15.0 (their `go.mod`), so rolling back to any of those is
+  safe, and v1.21.1 in 1.8.1, so 1.8.1 and older are not. Chart 0.24.0 pinned 1.8.1, so charts 0.24.0
+  and every older chart pinned an oasgen-provider that is below that floor; charts 0.25.0 to 0.27.0 pin
+  1.8.2, 1.8.3 and 1.11.0. (The same entry also says "older than v1.28.0"; the two sentences
+  disagree, and the floor of v1.27.0 follows the sentence that v1.27.0 understands both names.)
 - **Warnings.** 64 on 1.16.0, against 62 on 1.11.0. The 1.16.0 detector
   `ObserveAddressedWithoutRecoveryRoute` has 0 findings on this chart.
 - **A known issue to read before upgrading a cluster that creates `Queue` CRs by pool name:**
-  [a Queue created by pool name before the pool exists can stall](#known-issue-a-queue-created-by-pool-name-before-the-pool-exists-can-stall-oasgen-provider1302)
-  (oasgen-provider#1302, static reading).
+  [a Queue created by pool name does not work today, and a latent stall follows its fix](#known-issue-a-queue-created-by-pool-name-does-not-work-today-oasgen-provider508-and-a-latent-stall-follows-its-fix-oasgen-provider1302)
+  (oasgen-provider#508 and #1302, static reading).
 
-<!-- TODO(0.28.0 release): GKE regression 1.11.0 -> 1.16.0 results, filled in before this PR leaves draft -->
+<!-- TODO(0.28.0 release): live regression 1.11.0 -> 1.16.0 results, filled in before this PR leaves draft -->
 <!-- TODO(0.28.0 release): create-only fields documentation (#91), pending live measurements -->
 <!-- TODO(0.28.0 release): rename documentation, pending live measurements -->
 
