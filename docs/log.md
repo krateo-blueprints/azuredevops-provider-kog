@@ -61,7 +61,7 @@ Curated history; release notes live in GitHub Releases.
 - Not yet exercised: release-oci and release-notes run only on a tag, so they are verified on the first tag
   after this merges.
 
-## Pending regression — oasgen-provider 1.11.0 (chart 0.27.0)
+## TODO(release) — oasgen-provider 1.11.0 (chart 0.27.0)
 
 - Pinned oasgen-provider 1.11.0 ([release](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.11.0)), from 1.8.3.
 - Static render (1.11.0 `oasgen-render` by digest `sha256:45178a3d…`, 1.10.0 as control): render-check
@@ -75,8 +75,26 @@ Curated history; release notes live in GitHub Releases.
   `_inheritedFrom`; added `Synced/CreateFailed` and the `UpdateBodyComplete` type with four reasons); the
   `terminal` classification of `CreateRefusedPersistently` (false at 1.8.3, true at 1.11.0, a classification
   change only, no behaviour claim); the orphaned-object Warning Event text (1.8.3 text kept, 1.11.0 text added
-  as read from source). A1 to A9 and the `rdc.resources` figures stay as measured on 1.8.3, pending the regression.
-- <!-- GKE regression 1.8.3 -> 1.11.0: results pending, filled in before this PR leaves draft -->
+  as read from source). A1 to A9 and the `rdc.resources` figures stay as measured on 1.8.3: the 1.11.0
+  regression was functional, not a soak, so they were not re-derived.
+- Live regression 1.8.3 to 1.11.0 (kind cluster, Kubernetes 1.36, 2026-12-17; upgrade on chart 0.27.0):
+  the upgrade regenerated all 25 RestDefinitions (`generatorBuild` `1.11.0-a4f7b9b6…` on 25 of 25);
+  live suites 12/12, 194 checks, 0 failures; 0 refused status writes and 0 update-prune events; arm A
+  (a Secret-name-only change, issue 588) did not roll a controller and arm B rolled 25 of 25 on both
+  flips; all 25 controllers logged the boot lines with 0 restarts.
+- #1203 race arm (M7) passed 5 of 5 on `PolicyStatus`: the 1.11.0 Event text, the ORPHANED log line,
+  `Ready=False/NoIdentifierRecorded` and exactly 1 policy at Azure DevOps each.
+- #91 create-only edits (M8): `TeamProject.capabilities`, `PullRequest.sourceRefName` and
+  `PullRequest.targetRefName` are reported (`Ready=False/SpecChangeOutsideCompareScope`, field named in
+  the `Ready` message) and not applied; Azure DevOps unchanged. `GitRepository.parentRepository` was
+  not measured (the vendor probe failed).
+- #191: Azure DevOps refuses a second service connection with the same name (HTTP 409,
+  `DuplicateServiceConnectionException`), so a duplicate create cannot make two of the same name.
+- #1240 (M9): none of the 11 unpaged `findby` lists was observed to split, on lists of 0 to 10 items;
+  the known-issues entry in the overview states the hazard and the size caveat. `PullRequest` `$skip`
+  (M10) was unjudged: its control failed.
+- `observedGeneration` was not measured (0 judgeable CRs). Teardown verified clean.
+- Release date: TODO(release), set at tag time.
 
 ## 2026-12-05 — oasgen-provider 1.8.3 (chart 0.26.0)
 

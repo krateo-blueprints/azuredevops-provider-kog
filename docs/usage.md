@@ -96,7 +96,10 @@ unmeasured: `CheckApproval`, `CheckRequiredTemplate`, `PullRequest`, `Queue`, `R
 
 Memory did not grow: the median slope per kind was 0.000 MiB/h, and no container was OOMKilled.
 
-These measurements are from oasgen-provider 1.8.3; they have not been repeated on 1.11.0 and are pending re-measurement there. <!-- GKE regression 1.8.3 -> 1.11.0: results pending; re-measure rdc.resources -->
+These measurements are from oasgen-provider 1.8.3; they have not been repeated on 1.11.0. The 1.11.0
+regression (a live regression on a kind cluster, Kubernetes 1.36, 2026-12-17) was functional, not a
+soak, and took no memory or CPU readings, so these figures and the recommendation below stay as
+measured on 1.8.3.
 
 **Recommended `rdc.resources`:**
 
@@ -485,7 +488,8 @@ object. That case is described in the 0.76.0 entry below, and nothing in this se
   written (<error>); the create will not be retried and status will NOT be repopulated, because
   every get/findby of this kind is addressed by a field only the create's response records: the
   external resource is ORPHANED. Find it at the vendor and either reconcile it manually or delete
-  it" (read from the 1.11.0 source, `restResources.go:1688-1692`; not yet observed on a cluster).
+  it" (read from the 1.11.0 source, `restResources.go:1688-1692`; observed on 1.11.0 on `PolicyStatus`,
+  5 of 5 CRs in a planted status-write race, 0 with the 1.8.3 text).
 - `Ready=False`, reason `NoIdentifierRecorded`, and a `Synced` message saying the resource "MAY
   EXIST and be unreferenced".
 - In the controller log, on 1.8.3 an ERROR line "The create reached the vendor but its status write
@@ -494,11 +498,12 @@ object. That case is described in the 0.76.0 entry below, and nothing in this se
   the ERROR line for these six kinds is "The create reached the vendor but its status write failed,
   and this kind has no route to find the object again without that status; the external resource
   is ORPHANED. Reporting the create as requested so it is not retried, but status will NOT be
-  repopulated" (read from the 1.11.0 source, `restResources.go:1684-1687`; not yet observed on a
-  cluster). The 1.11.0 controller chooses between this text and the old one per kind
-  (`hasRecoveryRoute`, `recovery_route.go:42`, oasgen-provider issue 1203). That these six kinds
-  take the ORPHANED branch follows from reading that function against the generator's
-  `ObserveAddressedByCreatePopulatedStatus` rule, which it negates; it was not run.
+  repopulated" (read from the 1.11.0 source, `restResources.go:1684-1687`; observed on 1.11.0 on
+  `PolicyStatus`: the ORPHANED log line for 5 of 5 CRs). The 1.11.0 controller chooses between this
+  text and the old one per kind (`hasRecoveryRoute`, `recovery_route.go:42`, oasgen-provider issue
+  1203). That the other five kinds take the ORPHANED branch follows from reading that function
+  against the generator's `ObserveAddressedByCreatePopulatedStatus` rule, which it negates; only
+  `PolicyStatus` was run.
 
 **Clean up.** Find the object first, then pick one of the two routes. Do not delete the CR to clear
 the condition: that leaves the object behind. A plain `kubectl delete` releases the CR and keeps
@@ -573,7 +578,50 @@ One text change can reach this chart: the controller's log and Warning Event for
 post-create status write on the six kinds in "Kinds that can leave an object behind in Azure
 DevOps" (oasgen-provider issue 1203). See that section for both texts.
 
-<!-- GKE regression 1.8.3 -> 1.11.0: results pending, filled in before this PR leaves draft -->
+Live regression (kind cluster, Kubernetes 1.36, 2026-12-17; upgrade 1.8.3 to 1.11.0 on chart
+0.27.0; Azure DevOps was the real service):
+
+- **The upgrade.** `helm upgrade` of `oasgen-provider-crds`, then `oasgen-provider`, to 1.11.0
+  regenerated all 25 RestDefinitions (`generatorBuild` `1.11.0-a4f7b9b6…` on 25 of 25; the provider
+  restarted 0 times; the check-build found 0 failures). A `GitRepository` created on 1.8.3
+  stayed `Ready` with the same id on 1.11.0 and its controller image became
+  `rest-dynamic-controller:1.11.0`.
+- **Suites.** 12 of 12 live suites ran: 194 checks, 0 failures. 0 status writes were refused in the
+  25 controller logs (with a control that showed the counter can count), and 0 `UpdateBodyPruned` or
+  `UpdateBodyObjectEmptied` Events or log lines.
+- **Rollouts.** A change to only a Secret name in `rdc.resources` did not roll the controller (arm
+  A, issue 588: revision unchanged on both passes, ConfigMap and image unchanged). Adding and then
+  removing an `rdc.env` entry changed every ConfigMap and rolled 25 of 25 controllers on both flips
+  (arm B).
+- **Boot.** All 25 controllers logged the "Create-recovery grace period" line and a `Starting.` line,
+  with a window of 0 s meaning the runtime default, and 0 restarts.
+- **Failed post-create status write (oasgen-provider issue 1203, arm M7): passed, 5 of 5.** On
+  `PolicyStatus`, 5 CRs lost a status-write race. Each showed the 1.11.0 Event text (0 showed the
+  1.8.3 text), the ORPHANED controller log line, `Ready=False/NoIdentifierRecorded` with no
+  `status.id`, and exactly 1 policy at Azure DevOps. The other five kinds without a recovery route were
+  not run.
+- **Create-only fields edited after creation (#91, arm M8).** On `TeamProject.capabilities`,
+  `PullRequest.sourceRefName` and `PullRequest.targetRefName`, the edit is reported and not applied:
+  `Ready=False`, reason `SpecChangeOutsideCompareScope`, the field named in the `Ready` message, and the
+  value at Azure DevOps unchanged. The controller log named the field; no Event did.
+  **`GitRepository.parentRepository` was not measured**: the arm's probe of the vendor value failed,
+  so the result for that field is an error, not a pass.
+- **Same-name service connection (#191).** Azure DevOps refuses a second service connection with the
+  same name (HTTP 409, `DuplicateServiceConnectionException`; the listing held 1 after the second
+  POST). So a duplicate create after an interrupted create cannot produce two `ServiceEndpoint`
+  objects of the same name.
+- **`observedGeneration`: not measured.** The converged CRs carried it, but 0 CRs lived the 420 s
+  after their last generation change that the lag check needs, so the lag and the never-closed check
+  are unjudged. What this page says about it is read from the source.
+- **Unpaged `findby` lists (oasgen-provider issue 1240).** See the known-issues entry in the
+  [overview](./overview.md#known-upstream-dependencies). None of the 11 unpaged lists was measured
+  to split, but their lists held only 0 to 10 items.
+- **Not measured:** timing baselines (A1 to A9 and `rdc.resources` stay as measured on 1.8.3), the
+  `PullRequest` `$skip` check (its control failed, so it is unjudged), and the update-path prune
+  events beyond the 0 seen.
+
+Teardown was verified clean: no kind cluster, container or kubeconfig entry left, and nothing with
+the run's prefixes left at Azure DevOps.
 
 ### Upgrading oasgen-provider to 1.8.3
 
@@ -615,7 +663,8 @@ suites 12/12, 194 checks; `generatorBuild` `1.8.1-28b23023…` on 25 of 25). Wha
   did report `SpecChangeNoUpdateVerb` within 4 s.
 - **`observedGeneration` lags `generation` while an edit is unapplied** (it stayed 1 at generation 2
   in run d1055, where 1.8.0 had stamped 2). Check `Ready`'s reason for `SpecChange*` before reading the lag as a stuck controller.
-- Not measured here: `SpecChangeOutsideCompareScope` on an `updatable` kind, `DeleteNotDeclared`, and the
+- Not measured on 1.8.1: `SpecChangeOutsideCompareScope` on an `updatable` kind (measured later, on
+  1.11.0: see "Upgrading oasgen-provider to 1.11.0"), `DeleteNotDeclared`, and the
   `DriftNotConverging` event.
 
 

@@ -14,21 +14,30 @@ This page is for the person who runs the provider. It covers chart **0.26.0** on
 each threshold, and what to do for every `Ready` reason the generated controllers can write.
 
 **Which version each statement is about.** Every measured number on this page (the soak, the alert
-thresholds A1 to A9, the per-reason timings) was measured on **1.8.3**. The parts that differ in
-1.11.0 were read from the oasgen-provider source at tag 1.11.0 and are labelled "1.11.0 source": they
-were not run on a cluster. Where a 1.8.3 statement was replaced or extended, both versions are given.
+thresholds A1 to A9, the per-reason timings) was measured on **1.8.3**. The 1.11.0 statements come
+from two places. One is the live regression of 1.8.3 to 1.11.0 on a kind cluster (Kubernetes 1.36,
+2026-12-17), a functional regression and not a soak. The other is the oasgen-provider source at tag
+1.11.0; statements read only from it are labelled "1.11.0 source" and were not run on a cluster. Where
+a 1.8.3 statement was replaced or extended, both versions are given.
 
-> **Runbook reviewed against the 1.11.0 runtime: source only.** The alert thresholds are carried to
-> 1.11.0 unchanged and the 1.11.0 reason set is read, not measured, until the GKE regression of
-> 1.8.3 to 1.11.0 has run. <!-- GKE regression 1.8.3 -> 1.11.0: results pending; confirm or correct A1 to A9 and the 1.11.0-source statements below before this PR leaves draft -->
+> **Runbook reviewed against the 1.11.0 runtime: source, plus a functional live regression.** The
+> alert thresholds A1 to A9 are the 1.8.3 soak values and were **not re-derived** on 1.11.0: the live
+> regression (kind cluster, Kubernetes 1.36, 2026-12-17; upgrade 1.8.3 to 1.11.0, all 25
+> RestDefinitions regenerated; 12 live suites, 194 checks, 0 failures) was not a soak and took no
+> timing baseline. It did exercise the 1.11.0 reason set. The `Ready` reasons read from the CRs in
+> it were `Available`, `Creating`, `Updating`, `Deleting`, `Pending` and `ObserveFailed`
+> (`Unknown`), and, in two purpose-built arms, `NoIdentifierRecorded` and
+> `SpecChangeOutsideCompareScope`. Reasons that did not appear in that run keep their "1.11.0
+> source" or "not measured" label below.
 
 Every threshold below comes from one measurement, the 72 h soak, and says how it was derived. Where
 nothing was measured the text says "not measured" and gives only what the upstream source states.
 
 ## What the numbers are based on
 
-The thresholds A1 to A9 were measured on oasgen-provider 1.8.3. They are carried to 1.11.0 unchanged,
-pending the GKE regression. <!-- GKE regression 1.8.3 -> 1.11.0: results pending; re-derive A1 to A9 if the 1.11.0 baseline differs -->
+The thresholds A1 to A9 were measured on oasgen-provider 1.8.3. They are carried to 1.11.0 unchanged
+and were not re-derived there: the 1.11.0 regression was functional, not a soak, so no 1.11.0
+baseline exists.
 
 | | |
 |---|---|
@@ -108,8 +117,8 @@ anyone who can `get` the CR). The body is logged by the controller at INFO: look
 
 ## Alerts
 
-A1 to A9 were measured on oasgen-provider 1.8.3 and are carried to 1.11.0 unchanged, pending the GKE
-regression. The numbers have not been changed. <!-- GKE regression 1.8.3 -> 1.11.0: results pending; confirm A1 to A9 on 1.11.0 -->
+A1 to A9 are the 1.8.3 soak values. They are carried to 1.11.0 unchanged and were not re-derived on
+1.11.0 (no soak was run there). The numbers have not been changed.
 
 | # | Signal | Alert when | Baseline in the clean window (61.8 h) | How the threshold was derived |
 |---|---|---|---|---|
@@ -195,7 +204,13 @@ kubectl get events -A --field-selector type=Warning
 | `CannotUpdateExternalResource` | 1 | 0.02 | 1 | 1 of 62 | more than 1 in an hour | highest hour seen; baseline is one |
 | any other reason | 0 | 0 | 0 | 0 of 62 | any | baseline 0 in the window |
 
-The Warning table above is the 1.8.3 baseline. <!-- GKE regression 1.8.3 -> 1.11.0: results pending; re-read the event counts per reason on 1.11.0 -->
+The Warning table above is the 1.8.3 baseline; the event counts per reason were not re-read on 1.11.0
+(the live regression ran deliberate triggers, so its counts are not a baseline). In the final Event
+snapshot of that run the Warning reasons were `CannotObserveExternalResource`, `UnmodelledKeysPresent`,
+`CannotCreateExternalResource`, `CannotUpdateManagedResource`, `CannotUpdateExternalResource`,
+`ResourceDeleted` and, from the race arm below, `ResourceCreated` and `OrphanedExternalResourcePossible`.
+No reason outside the table above is new to the provider except those two, which are the ones the
+orphan section below describes.
 
 #### The orphaned-object Warning (`ResourceCreated`), six kinds
 
@@ -208,16 +223,21 @@ did not deploy `Run`). Its message, by version:
 - **1.8.3:** "the external resource was created but its status could not be written (<error>); the
   create will not be retried and status will be repopulated on the next reconcile". The last clause
   does not hold for these six kinds. (Source: oasgen-provider tag 1.8.3, `restResources.go:1597`.)
-- **1.11.0 (read from the 1.11.0 source; not yet observed on a cluster):** "the external resource was
+- **1.11.0 (read from the 1.11.0 source, and observed on a cluster on `PolicyStatus`):** "the external resource was
   created but its status could not be written (<error>); the create will not be retried and status
   will NOT be repopulated, because every get/findby of this kind is addressed by a field only the
   create's response records: the external resource is ORPHANED. Find it at the vendor and either
   reconcile it manually or delete it" (`restResources.go:1688-1692` at tag 1.11.0). The controller
   log line in the same branch changes with it (`restResources.go:1684-1687`). The other kinds keep the
-  1.8.3 text on 1.11.0 (`restResources.go:1677-1682`, `hasRecoveryRoute`).
+  1.8.3 text on 1.11.0 (`restResources.go:1677-1682`, `hasRecoveryRoute`). Measured on 1.11.0 on
+  `PolicyStatus`, with a status-write race planted on 5 CRs: all 5 lost the race, and each showed the
+  1.11.0 Warning text above (0 showed the 1.8.3 text), the ORPHANED controller log line,
+  `Ready=False/NoIdentifierRecorded` with no `status.id`, and exactly 1 policy at Azure DevOps; each
+  CR, when deleted, also produced an `OrphanedExternalResourcePossible` Warning. The other five kinds
+  were not run.
 
 Match on the reason `ResourceCreated` and the type `Warning`, and on "ORPHANED" in the message on
-1.11.0. For what to do, see `NoIdentifierRecorded` below. <!-- GKE regression 1.8.3 -> 1.11.0: results pending; confirm the 1.11.0 text on a cluster -->
+1.11.0. For what to do, see `NoIdentifierRecorded` below.
 
 Counts are Warning events newly seen per sample, bucketed by the sample time (300 s resolution).
 Two limits. First, the harness recorded event **reasons**, not the objects they were about, so a
@@ -417,7 +437,8 @@ behaviour.
   exists with nothing pointing at it. **Do not delete the CR** (that leaves the object behind).
   Find the object and adopt it by writing its id into the status field (measured on `PolicyStatus`,
   0.72.0 to 0.76.0), or remove it in Azure DevOps. [Usage](./usage.md#kinds-that-can-leave-an-object-behind-in-azure-devops)
-  has the per-kind list endpoints and the steps. In the soak: 0 CRs.
+  has the per-kind list endpoints and the steps. In the soak: 0 CRs. On 1.11.0 it was measured on
+  `PolicyStatus` in a planted status-write race, 5 of 5 CRs (see the orphaned-object Warning above).
 
 ### Failed, will not clear on its own
 
@@ -425,7 +446,11 @@ behaviour.
   apply (no update verb, or the field is outside the kind's `compareScope`). Nothing was sent to Azure
   DevOps. **Revert the edit**: `Ready` cleared in 7 s when measured (run d1055). Or change the kind
   in the RestDefinition (declare an update verb, or widen `compareScope`). The message names the
-  field and the generation. An edit made before an upgrade to 1.8.1 is not reported
+  field and the generation. Measured on 1.11.0 on three create-only fields of `updatable` kinds
+  (`TeamProject.capabilities`, `PullRequest.sourceRefName`, `PullRequest.targetRefName`): editing each
+  after creation gave `Ready=False/SpecChangeOutsideCompareScope` with the field named in the `Ready`
+  message, and Azure DevOps unchanged. No Event named the field; the controller log did.
+  `GitRepository.parentRepository` was not measured (the arm's vendor probe failed). An edit made before an upgrade to 1.8.1 is not reported
   ([usage](./usage.md#upgrading-oasgen-provider-to-181)). Measured case: `Queue`,
   `spec.authorizePipelines` edited after creation. `Synced` stays `True`.
 - **`DriftNotConverging`**: the same difference has been reported and the same update issued five
@@ -467,8 +492,9 @@ behaviour.
 
 ### Other condition types
 
-**New at 1.11.0 (read from the source, not measured):** none of the following is a `Ready` reason, so
-`Ready=False` queries (A4, A5) cannot see them and no alert is derived from them.
+**New at 1.11.0 (read from the source; the live regression added what is said under
+`UpdateBodyComplete`):** none of the following is a `Ready` reason, so `Ready=False` queries (A4, A5)
+cannot see them and no alert is derived from them.
 
 - **`Synced/CreateFailed`** (`ready-reasons.json:116`, `clearsBy: undetermined`, routes `outside` and
   `spec`): the `Synced` copy of `Ready/CreateFailed`, written by the same call. Same remedy as
@@ -481,14 +507,25 @@ behaviour.
   - `UpdateBodyPathsPruned` (`False`, `clearsBy: spec`): paths were dropped and not sent, and are
     named in the message (at most 20 listed). Intended if the omission is deliberate; otherwise the
     message's own remedies are an `inBody` field mapping, listing the field in the update schema, or
-    `spec.resource.pruneUpdateBody=false`. Whether any of this chart's kinds produce it: **not measured**.
+    `spec.resource.pruneUpdateBody=false`. In the live regression no sampled CR carried it (see the
+    end of this list), so no kind of this chart was seen to produce it.
   - `UpdateBodyPruneDisabled` (`Unknown`, `clearsBy: spec`): `spec.resource.pruneUpdateBody=false`, so
     the whole body was sent unchecked. Not measured.
   - `UpdateBodyNothingInspected` (`Unknown`, `clearsBy: spec`): the prune ran and examined no path.
     Not measured.
 
   To list CRs whose body was pruned: `kubectl get <kind> -A -o json | jq -r '.items[] | select(any(.status.conditions[]?; .type=="UpdateBodyComplete" and .status=="False")) | [.metadata.namespace,.metadata.name] | @tsv'`
-  (syntax-checked only; not run on a cluster). <!-- GKE regression 1.8.3 -> 1.11.0: results pending; record which of the 25 kinds write UpdateBodyComplete and with which status -->
+  (syntax-checked only; not run on a cluster).
+
+  Measured in the live regression (status samples, converged and unconverged CRs, 83 samples carried
+  the condition): `UpdateBodyComplete` was seen with `status=True`, reason `UpdateBodyComplete`, on
+  15 of the 25 kinds (`CheckApproval`, `CheckExclusiveLock`, `CheckRequiredTemplate`, `CheckTask`,
+  `Environment`, `Feed`, `FeedPermission`, `GitRepository`, `Group`, `PipelinePermission`,
+  `RepositoryPermission`, `ServiceEndpointGitHubToken`, `ServiceEndpointServicePrincipal`,
+  `ServiceEndpointToken`, `ServiceEndpointUsernamePassword`). No sample carried `UpdateBodyPathsPruned`,
+  `UpdateBodyPruneDisabled` or `UpdateBodyNothingInspected`, and there were 0 `UpdateBodyPruned` or
+  `UpdateBodyObjectEmptied` Events and 0 controller log lines naming them. The other 10 kinds were not
+  seen carrying it in those samples; that is not evidence that they never write it.
 
 `Observed` (`ResponseObtained` or `NoResponseBody`) and `ResolverDigestRecorded` (`DigestRecorded` or
 `DigestFieldAbsent`) are the controller's own and do not affect `Ready`. A parent that reads only
