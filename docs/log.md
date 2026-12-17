@@ -61,7 +61,7 @@ Curated history; release notes live in GitHub Releases.
 - Not yet exercised: release-oci and release-notes run only on a tag, so they are verified on the first tag
   after this merges.
 
-## TODO(release) — oasgen-provider 1.11.0 (chart 0.27.0)
+## 2026-12-17 — oasgen-provider 1.11.0 (chart 0.27.0)
 
 - Pinned oasgen-provider 1.11.0 ([release](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.11.0)), from 1.8.3.
 - Static render (1.11.0 `oasgen-render` by digest `sha256:45178a3d…`, 1.10.0 as control): render-check
@@ -88,13 +88,14 @@ Curated history; release notes live in GitHub Releases.
   `PullRequest.targetRefName` are reported (`Ready=False/SpecChangeOutsideCompareScope`, field named in
   the `Ready` message) and not applied; Azure DevOps unchanged. `GitRepository.parentRepository` was
   not measured (the vendor probe failed).
-- #191: Azure DevOps refuses a second service connection with the same name (HTTP 409,
+- unstructured-runtime#191 (duplicate Create after recovering an interrupted create): Azure DevOps refuses a second service connection with the same name (HTTP 409,
   `DuplicateServiceConnectionException`), so a duplicate create cannot make two of the same name.
 - #1240 (M9): none of the 11 unpaged `findby` lists was observed to split, on lists of 0 to 10 items;
   the known-issues entry in the overview states the hazard and the size caveat. `PullRequest` `$skip`
-  (M10) was unjudged: its control failed.
+  (M10) has no formal verdict: its control used a list that pages by continuation token and ignores
+  `$skip`. The sweep itself returned 1 item at `$skip=88` and none at 89 of 89, which is consistent
+  with `$skip` being honoured (reasoned, not a verdict).
 - `observedGeneration` was not measured (0 judgeable CRs). Teardown verified clean.
-- Release date: TODO(release), set at tag time.
 
 ## 2026-12-05 — oasgen-provider 1.8.3 (chart 0.26.0)
 

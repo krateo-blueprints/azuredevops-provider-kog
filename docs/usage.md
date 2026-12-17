@@ -606,7 +606,7 @@ Live regression (kind cluster, Kubernetes 1.36, 2026-12-17; upgrade 1.8.3 to 1.1
   value at Azure DevOps unchanged. The controller log named the field; no Event did.
   **`GitRepository.parentRepository` was not measured**: the arm's probe of the vendor value failed,
   so the result for that field is an error, not a pass.
-- **Same-name service connection (#191).** Azure DevOps refuses a second service connection with the
+- **Same-name service connection ([unstructured-runtime#191](https://github.com/krateo-platformops/unstructured-runtime/issues/191)).** Azure DevOps refuses a second service connection with the
   same name (HTTP 409, `DuplicateServiceConnectionException`; the listing held 1 after the second
   POST). So a duplicate create after an interrupted create cannot produce two `ServiceEndpoint`
   objects of the same name.
@@ -617,7 +617,7 @@ Live regression (kind cluster, Kubernetes 1.36, 2026-12-17; upgrade 1.8.3 to 1.1
   [overview](./overview.md#known-upstream-dependencies). None of the 11 unpaged lists was measured
   to split, but their lists held only 0 to 10 items.
 - **Not measured:** timing baselines (A1 to A9 and `rdc.resources` stay as measured on 1.8.3), the
-  `PullRequest` `$skip` check (its control failed, so it is unjudged), and the update-path prune
+  `PullRequest` `$skip` check (no formal verdict: its control was faulty), and the update-path prune
   events beyond the 0 seen.
 
 Teardown was verified clean: no kind cluster, container or kubeconfig entry left, and nothing with
