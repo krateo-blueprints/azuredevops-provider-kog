@@ -643,7 +643,7 @@ Measured (disposable GKE cluster, Kubernetes 1.36, 2026-12-19): the state betwee
 0.27.0 on oasgen-provider 1.16.0, is a working one. All 25 RestDefinitions were regenerated with the 1.16.0
 build stamp and were `Ready` (25 of 25), so you can pause there.
 
-<!-- TODO(0.28.0 release): release date, filled in when the tag is cut -->
+Chart 0.28.0 was released on 2026-12-19.
 
 What changes for an operator, from the oasgen-provider 1.16.0 render of this chart (static, no
 cluster; `oasgen-render` from the 1.16.0 image, `hack/render-check.py` exits 0, 25 of 25
