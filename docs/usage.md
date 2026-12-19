@@ -675,7 +675,7 @@ RestDefinitions render, 0 errors, 64 warnings):
   [a Queue created by pool name does not work today](#known-issue-a-queue-created-by-pool-name-does-not-work-today-oasgen-provider508)
   (oasgen-provider#508, measured on 1.16.0; the related #1302 stall is fixed upstream).
 - **A known issue to read before changing the controllers' environment:**
-  [a controller can miss a rollout after an `rdc.env` change](#known-issue-a-controller-can-miss-a-rollout-after-an-rdcenv-change-measured-n1).
+  [a controller can miss a rollout after an `rdc.env` change](#known-issue-a-controller-can-miss-a-rollout-after-an-rdcenv-change-measured-1-in-8-changes).
 
 Live regression (disposable GKE cluster, Kubernetes 1.36, 2026-12-19; upgrade 1.11.0 to 1.16.0, then chart
 0.27.0 to 0.28.0; Azure DevOps was the real service):
@@ -714,7 +714,7 @@ Live regression (disposable GKE cluster, Kubernetes 1.36, 2026-12-19; upgrade 1.
 - **Not measured:** timing baselines (A1 to A9 stay as measured on 1.8.3) and the REST-call volume of the
   now-paged `PullRequest` observe.
 
-### Known issue: a controller can miss a rollout after an `rdc.env` change (measured, n=1)
+### Known issue: a controller can miss a rollout after an `rdc.env` change (measured: 1 in 8 changes)
 
 Observed once on oasgen-provider 1.16.0 (disposable GKE cluster, 2026-12-19); the cause is not known, and
 it is reported upstream. The `rdc.env` of the oasgen-provider chart was changed twice, adding a variable
@@ -723,6 +723,18 @@ controller Deployments rolled. For the `CheckRequiredTemplate` controller the De
 advanced but no rollout followed (no new ReplicaSet), so it kept running with the previous environment
 until the second change rolled it. The second change rolled 25 of 25. On 1.11.0, both changes rolled 25 of
 25. One occurrence in two changes: do not read it as a rate.
+
+**Re-measured 2026-12-19** on a disposable GKE cluster (spot nodes; the node guard confirmed no node change
+or preemption during any repetition), oasgen-provider 1.16.0 with chart 0.28.0. The same add-then-remove
+`rdc.env` change was repeated 3 times, 6 changes in all. All 25 controllers rolled on every change (6 of
+6), so the miss did not reproduce. Overall on 1.16.0: 1 miss in 8 changes, 25 controllers each. The cause is
+still not known. Upstream has ruled out one candidate explanation using the event record (an update pass
+that aborted between the ConfigMap write and the restart), but no other cause is confirmed.
+
+Measured detail for operators: on a healthy change each controller Deployment's `metadata.generation`
+advances by 2 (the spec write, then the restart). The one miss advanced by 1 with no new ReplicaSet. So the
+check is concrete: after an `rdc.env` change, a controller whose Deployment shows no new ReplicaSet and no
+`kubectl.kubernetes.io/restartedAt` change did not roll.
 
 After changing `rdc.env`, check that every controller Deployment rolled, for example by comparing
 `kubectl get rs` or `kubectl rollout history` before and after. For any that did not, run
