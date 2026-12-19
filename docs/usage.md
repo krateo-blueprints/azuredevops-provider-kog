@@ -363,7 +363,7 @@ the change is applied, later.
 - **Upstream:** unstructured-runtime#149, open, with no fix in progress.
   <https://github.com/krateo-platformops/unstructured-runtime/issues/149>
 
-### Known issue: a Queue created by pool name does not work today (oasgen-provider#508), and a latent stall follows its fix (oasgen-provider#1302)
+### Known issue: a Queue created by pool name does not work today (oasgen-provider#508)
 
 **A static reading of the `Queue` RestDefinition and of the oasgen-provider 1.16.0 source and
 `docs/log.md`; none of it was measured on a cluster. It is to be measured on the next live run.** It
@@ -380,22 +380,29 @@ item. Any other lookup error, this one included, returns as an ordinary create e
 would see: `Ready=False`, a Warning event and a controller ERROR line naming the failed lookup, and the
 `krateo.io/external-create-failed` annotation (the runtime writes it; that write was read from the
 oasgen-provider log, not from the runtime source). It fails loudly. The `krateo.io/external-create-not-requested`
-annotation is not set on this path, so the stall below is not armed. See the comment in
+annotation is not set on this path, so the stall described under 2 is not armed. See the comment in
 `chart/templates/rd-queue.yaml`.
 
-**2. The stall that becomes reachable once #508 is fixed (oasgen-provider#1302).** Then a `Queue`
-applied **before its pool exists** can latch. The `poolId` lookup is referenced only by the `create`
-`fieldMapping`, not by `get` or `findby`. oasgen-provider 1.16.0 resolves a read verb's dependent
-lookups only when that verb's own `fieldMapping` references them, so observe resolves nothing, reports
-the queue absent, and dispatches a create whose lookup finds no pool. This is the condition that
-oasgen-provider 1.16.0 `docs/log.md` ("Known issue: a resource whose dependency was created after it
-can stall, reporting "up to date" (issue 1302)") says 1.16.0 narrows but does not remove for a kind
-whose lookup is declared on `create` only.
+**2. A related stall (oasgen-provider#1302) is fixed upstream, and is not expected to coexist with #508.**
+Labels: *source-read* is a static reading of code or docs; *reasoned* is an inference. Nothing here was measured.
 
-- **Symptom** (from that entry): `Ready=False` with reason `Pending`; the controller logs
-  `External resource is up to date` indefinitely for a queue that was never created; `delete` on it
-  wedges, reporting `DeletionWaitsOnCreateOutcome`. No error is logged.
-- **Clearing it.** The two routes, quoted verbatim from oasgen-provider 1.16.0 `docs/log.md`:
+- *Source-read:* on 1.16.0 the #1302 stall exists for a kind whose `dependentLookup` is declared on
+  `create` only, which is `Queue`'s `poolId` (oasgen-provider 1.16.0 `docs/log.md`, "Known issue: a
+  resource whose dependency was created after it can stall, reporting "up to date" (issue 1302)").
+  `spec.pool.name` cannot reach it on 1.16.0, because the lookup errors (point 1) before a create is
+  declined for a missing referent.
+- *Source-read:* the stall was fixed upstream after 1.16.0, in commit f441413 (oasgen-provider#1307). The
+  fix reads only the create annotations, never the cause of the decline, so it covers a create declined
+  for a missing referent whatever its cause: Observe then reports the queue absent and Create retries on
+  its recheck timer instead of latching. The fix is on oasgen-provider `main`, 2 commits after tag
+  1.16.0, and is in no release.
+- *Reasoned:* oasgen-provider tags are cut from `main` and there are no release branches, so the release
+  that fixes #508 is expected to carry f441413 too. The exception is a maintenance release cut from an
+  older tag. So the two are not expected to coexist in a release.
+- *If you ever see it* (for example on a build that has the #508 fix but not f441413): `Ready=False` with
+  reason `Pending`; the controller logs `External resource is up to date` indefinitely for a queue that
+  was never created; `delete` wedges, reporting `DeletionWaitsOnCreateOutcome`; no error is logged. The two
+  clearing routes, quoted verbatim from oasgen-provider 1.16.0 `docs/log.md`:
 
   > | route | effect |
   > |---|---|
@@ -414,8 +421,9 @@ whose lookup is declared on `create` only.
 **3. `spec.pool.id` avoids both.** A `Queue` that sets `spec.pool.id` never runs the lookup, because of
 the guard `when: customResourceFieldAbsent spec.pool.id`. Use it.
 
-- **Upstream:** oasgen-provider#508 and oasgen-provider#1302.
-  <https://github.com/krateo-platformops/oasgen-provider/issues/1302>
+- **Upstream:** oasgen-provider#508 (open, no milestone, no fix commits); oasgen-provider#1302, fixed by
+  oasgen-provider#1307.
+  <https://github.com/krateo-platformops/oasgen-provider/issues/508>
 
 ### Fixed in 0.98.0: a refused create is checked for an existing object before it is retried
 
@@ -643,8 +651,8 @@ RestDefinitions render, 0 errors, 64 warnings):
 - **Warnings.** 64 on 1.16.0, against 62 on 1.11.0. The 1.16.0 detector
   `ObserveAddressedWithoutRecoveryRoute` has 0 findings on this chart.
 - **A known issue to read before upgrading a cluster that creates `Queue` CRs by pool name:**
-  [a Queue created by pool name does not work today, and a latent stall follows its fix](#known-issue-a-queue-created-by-pool-name-does-not-work-today-oasgen-provider508-and-a-latent-stall-follows-its-fix-oasgen-provider1302)
-  (oasgen-provider#508 and #1302, static reading).
+  [a Queue created by pool name does not work today](#known-issue-a-queue-created-by-pool-name-does-not-work-today-oasgen-provider508)
+  (oasgen-provider#508, static reading; the related #1302 stall is fixed upstream).
 
 <!-- TODO(0.28.0 release): live regression 1.11.0 -> 1.16.0 results, filled in before this PR leaves draft -->
 <!-- TODO(0.28.0 release): create-only fields documentation (#91), pending live measurements -->

@@ -418,8 +418,8 @@ by row with the same files at tag 1.11.0, by `type` and `reason`. Both files are
   cleared at the next sample. The source warns that two of the four code paths that set it never
   clear by themselves (a lookup whose referent never appears, for example a typo). If the message
   names a referent, create it or correct the name in the spec. Not measured beyond that. A `Queue` that
-  stays `Pending` while its controller logs `External resource is up to date` is the #1302 latch in
-  [A Queue created by pool name](#a-queue-created-by-pool-name-oasgen-provider508-today-1302-after-it).
+  stays `Pending` while its controller logs `External resource is up to date` is the #1302 latch (fixed upstream, not expected on a released build) in
+  [A Queue created by pool name](#a-queue-created-by-pool-name-oasgen-provider508-1302-fixed-upstream).
 - **`Creating`**: the runtime's reason for a create. It does **not** mean a create is in flight: a
   healthy resource can read `Creating` until the next resync. If it stays, read `Synced`: a
   `ReconcileError` means the create is being refused, and the vendor's answer is in the controller log
@@ -536,7 +536,7 @@ by row with the same files at tag 1.11.0, by `type` and `reason`. Both files are
 - **`CorrelationTokenMissing`**, **`DispatchedButNotObserved`**: dispatch verbs only; none of this
   chart's kinds declares one.
 
-### A Queue created by pool name (oasgen-provider#508 today, #1302 after it)
+### A Queue created by pool name (oasgen-provider#508; #1302 fixed upstream)
 
 1.16.0 source (read from the `Queue` RestDefinition, the oasgen-provider 1.16.0 source and its
 `docs/log.md`; **not measured on a cluster, to be measured on the next live run**). `Queue` is the one
@@ -549,18 +549,15 @@ kind of this chart with a `dependentLookup`, and the lookup (`poolId`) is refere
   that type; any other lookup error is an ordinary create error. Recognise it: `Ready=False`, a Warning
   event, a controller ERROR line naming the lookup, and `krateo.io/external-create-failed`;
   `krateo.io/external-create-not-requested` is not set, so nothing latches. Remedy: set `spec.pool.id`.
-- **After #508 is fixed: a stall (#1302), only for a Queue applied before its pool exists.** Affects
-  1.11.0 and later, including 1.16.0. Observe resolves no lookup (the read verbs do not name it), reports
-  absence and dispatches a create that finds no pool. Recognise it: `Ready=False` with reason `Pending`
-  while the controller logs `External resource is up to date` indefinitely, for a queue never created;
-  `kubectl delete` wedges, reporting `DeletionWaitsOnCreateOutcome`; no error is logged, so A4 does not
-  see it and A5 sees only a long `Pending`. Check the annotations with
-  `kubectl get queue <name> -o jsonpath='{.metadata.annotations}'`: the upstream predicate
-  (`ExternalCreateIncomplete`, as quoted in `installer/hack/external-create-latch.py`) treats the create
-  as incomplete when `krateo.io/external-create-pending` is strictly later than each of `-succeeded`,
-  `-failed` and `-not-requested` (second granularity). Which annotations a latched `Queue` carries was
-  not read from the controller's write sites and is **not pinned down**.
-- **Clearing it.** Two routes, quoted verbatim from oasgen-provider 1.16.0 `docs/log.md`:
+- **The #1302 stall: fixed upstream, not expected here.** Source-read: it exists on 1.16.0 for a `Queue`
+  applied before its pool, but `spec.pool.name` cannot reach it there; it was fixed after 1.16.0 in
+  oasgen-provider f441413 (#1307), which is in no release yet. Reasoned: releases are cut from `main`, so
+  the release that fixes #508 is expected to carry it (exception: a maintenance release from an older
+  tag). **If you ever see it**, for example on a build with the #508 fix but not f441413: `Ready=False`
+  with reason `Pending` while the controller logs `External resource is up to date` indefinitely, for a
+  queue never created; `kubectl delete` wedges, reporting `DeletionWaitsOnCreateOutcome`; no error is
+  logged. Which annotations a latched `Queue` carries was not read from the controller's write sites and
+  is **not pinned down**. Two clearing routes, quoted verbatim from oasgen-provider 1.16.0 `docs/log.md`:
 
   > | route | effect |
   > |---|---|
@@ -573,14 +570,12 @@ kind of this chart with a `dependentLookup`, and the lookup (`poolId`) is refere
   > chart, which pins no Keystone version**. Verify the object count at the vendor after clearing rather than
   > assuming either outcome.
 
-  Confirm in Azure DevOps that no queue with that name exists in the project first. The same page
-  records one observation, against another vendor that was overloaded: a create after clearing that
-  failed left `Ready=False/Creating` with `krateo.io/external-create-failed` and a `delete` that did not
-  complete; not characterised. Which route to prefer for a `Queue` was not measured.
+  Confirm in Azure DevOps that no queue with that name exists in the project first. Which route to
+  prefer for a `Queue` was not measured.
 - **`spec.pool.id` avoids both**: the lookup is guarded by `customResourceFieldAbsent spec.pool.id` and
   never runs. The usage page has the
-  [known issue](./usage.md#known-issue-a-queue-created-by-pool-name-does-not-work-today-oasgen-provider508-and-a-latent-stall-follows-its-fix-oasgen-provider1302).
-  <!-- TODO(0.28.0 release): live regression 1.11.0 -> 1.16.0 results; measure the pool-name failure and, once #508 is fixed, the latch and both routes on a Queue -->
+  [known issue](./usage.md#known-issue-a-queue-created-by-pool-name-does-not-work-today-oasgen-provider508).
+  <!-- TODO(0.28.0 release): live regression 1.11.0 -> 1.16.0 results; measure the pool-name failure on a Queue -->
 
 ### The `Synced` condition
 
