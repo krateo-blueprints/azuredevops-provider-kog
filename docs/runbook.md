@@ -1,7 +1,7 @@
 ---
 type: Runbook
 title: azuredevops-provider-kog — operator runbook and alerts
-description: What to watch and what to do when running azuredevops-provider-kog 0.26.0 on oasgen-provider 1.8.3 — alert thresholds derived from a 61.8 h soak baseline, and a step for every Ready reason the controllers can write.
+description: What to watch and what to do when running azuredevops-provider-kog on oasgen-provider 1.8.3 (chart 0.26.0) or 1.11.0 (chart 0.27.0) — alert thresholds derived from a 61.8 h soak baseline measured on 1.8.3, and a step for every Ready reason the controllers can write.
 resource: oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog
 tags: [runbook, alerts, operations, ready-reasons, soak]
 timestamp: 2026-12-09T00:00:00Z
@@ -10,13 +10,34 @@ timestamp: 2026-12-09T00:00:00Z
 # Operator runbook and alerts
 
 This page is for the person who runs the provider. It covers chart **0.26.0** on oasgen-provider
-**1.8.3**: the alerts to set up, the number behind each threshold, and what to do for every `Ready`
-reason the generated controllers can write.
+**1.8.3** and chart **0.27.0** on oasgen-provider **1.11.0**: the alerts to set up, the number behind
+each threshold, and what to do for every `Ready` reason the generated controllers can write.
+
+**Which version each statement is about.** Every measured number on this page (the soak, the alert
+thresholds A1 to A9, the per-reason timings) was measured on **1.8.3**. The 1.11.0 statements come
+from two places. One is the live regression of 1.8.3 to 1.11.0 on a kind cluster (Kubernetes 1.36,
+2026-12-17), a functional regression and not a soak. The other is the oasgen-provider source at tag
+1.11.0; statements read only from it are labelled "1.11.0 source" and were not run on a cluster. Where
+a 1.8.3 statement was replaced or extended, both versions are given.
+
+> **Runbook reviewed against the 1.11.0 runtime: source, plus a functional live regression.** The
+> alert thresholds A1 to A9 are the 1.8.3 soak values and were **not re-derived** on 1.11.0: the live
+> regression (kind cluster, Kubernetes 1.36, 2026-12-17; upgrade 1.8.3 to 1.11.0, all 25
+> RestDefinitions regenerated; 12 live suites, 194 checks, 0 failures) was not a soak and took no
+> timing baseline. It did exercise the 1.11.0 reason set. The `Ready` reasons read from the CRs in
+> it were `Available`, `Creating`, `Updating`, `Deleting`, `Pending` and `ObserveFailed`
+> (`Unknown`), and, in two purpose-built arms, `NoIdentifierRecorded` and
+> `SpecChangeOutsideCompareScope`. Reasons that did not appear in that run keep their "1.11.0
+> source" or "not measured" label below.
 
 Every threshold below comes from one measurement, the 72 h soak, and says how it was derived. Where
 nothing was measured the text says "not measured" and gives only what the upstream source states.
 
 ## What the numbers are based on
+
+The thresholds A1 to A9 were measured on oasgen-provider 1.8.3. They are carried to 1.11.0 unchanged
+and were not re-derived there: the 1.11.0 regression was functional, not a soak, so no 1.11.0
+baseline exists.
 
 | | |
 |---|---|
@@ -96,6 +117,9 @@ anyone who can `get` the CR). The body is logged by the controller at INFO: look
 
 ## Alerts
 
+A1 to A9 are the 1.8.3 soak values. They are carried to 1.11.0 unchanged and were not re-derived on
+1.11.0 (no soak was run there). The numbers have not been changed.
+
 | # | Signal | Alert when | Baseline in the clean window (61.8 h) | How the threshold was derived |
 |---|---|---|---|---|
 | A1 | Controller container restarts | any increase | 13 restarts, all inside one 3.5-minute window (2026-12-07 07:55 to 07:59Z); 0 in the other 61 of 62 hours | baseline outside that one window is 0, so alert on any |
@@ -144,7 +168,7 @@ kube_deployment_status_replicas_available{namespace="krateo-system", deployment=
 
 ### A4, A5, A6: CR conditions (no metric; `kubectl` queries)
 
-A4, failed-verdict reasons per oasgen-provider 1.8.3's `ready-reasons.json` (verdict `failed`):
+A4, failed-verdict reasons per oasgen-provider 1.8.3's `ready-reasons.json` (verdict `failed`; at 1.11.0 the 12 of these that this repo defines are `failed` in `ready-reasons.md:86-111`, and the 5 runtime-owned ones, `CreateNotDeclared`, `CreateOutcomeUnknown`, `CreateOutcomeUnanswerable`, `CreateOutcomeUnresolved` and `DeletionWaitsOnCreateOutcome`, keep their 1.8.3 verdict because their 1.11.0 table lives in `unstructured-runtime` and was not read):
 `CreateRefusedPersistently`, `DriftNotConverging`, `SpecChangeNoUpdateVerb`,
 `SpecChangeOutsideCompareScope`, `CreateUnreachable`, `CreateFailed`, `UpdateFailed`,
 `AuthorizationDenied`, `NoIdentifierRecorded`, `NoCreateVerbDeclared`, `CreateNotDeclared`,
@@ -179,6 +203,41 @@ kubectl get events -A --field-selector type=Warning
 | `CannotObserveExternalResource` | 11 | 0.18 | 2 | 9 of 62 | more than 2 in an hour | highest hour seen; each is a failed read of Azure DevOps (503 or connection reset in the retained log lines) |
 | `CannotUpdateExternalResource` | 1 | 0.02 | 1 | 1 of 62 | more than 1 in an hour | highest hour seen; baseline is one |
 | any other reason | 0 | 0 | 0 | 0 of 62 | any | baseline 0 in the window |
+
+The Warning table above is the 1.8.3 baseline; the event counts per reason were not re-read on 1.11.0
+(the live regression ran deliberate triggers, so its counts are not a baseline). In the final Event
+snapshot of that run the Warning reasons were `CannotObserveExternalResource`, `UnmodelledKeysPresent`,
+`CannotCreateExternalResource`, `CannotUpdateManagedResource`, `CannotUpdateExternalResource`,
+`ResourceDeleted` and, from the race arm below, `ResourceCreated` and `OrphanedExternalResourcePossible`.
+No reason outside the table above is new to the provider except those two, which are the ones the
+orphan section below describes.
+
+#### The orphaned-object Warning (`ResourceCreated`), six kinds
+
+A different Warning: when a create reached Azure DevOps but the status write after it failed, the
+controller records a `ResourceCreated` Warning Event. The six kinds without `findby` (`CheckTask`,
+`GitPush`, `PolicyBuildValidation`, `PolicyRequiredReviewers`, `PolicyStatus`, `Run`) have no route to
+find the object again, so the object is orphaned. It was not seen in the soak (0 such events; the soak
+did not deploy `Run`). Its message, by version:
+
+- **1.8.3:** "the external resource was created but its status could not be written (<error>); the
+  create will not be retried and status will be repopulated on the next reconcile". The last clause
+  does not hold for these six kinds. (Source: oasgen-provider tag 1.8.3, `restResources.go:1597`.)
+- **1.11.0 (read from the 1.11.0 source, and observed on a cluster on `PolicyStatus`):** "the external resource was
+  created but its status could not be written (<error>); the create will not be retried and status
+  will NOT be repopulated, because every get/findby of this kind is addressed by a field only the
+  create's response records: the external resource is ORPHANED. Find it at the vendor and either
+  reconcile it manually or delete it" (`restResources.go:1688-1692` at tag 1.11.0). The controller
+  log line in the same branch changes with it (`restResources.go:1684-1687`). The other kinds keep the
+  1.8.3 text on 1.11.0 (`restResources.go:1677-1682`, `hasRecoveryRoute`). Measured on 1.11.0 on
+  `PolicyStatus`, with a status-write race planted on 5 CRs: all 5 lost the race, and each showed the
+  1.11.0 Warning text above (0 showed the 1.8.3 text), the ORPHANED controller log line,
+  `Ready=False/NoIdentifierRecorded` with no `status.id`, and exactly 1 policy at Azure DevOps; each
+  CR, when deleted, also produced an `OrphanedExternalResourcePossible` Warning. The other five kinds
+  were not run.
+
+Match on the reason `ResourceCreated` and the type `Warning`, and on "ORPHANED" in the message on
+1.11.0. For what to do, see `NoIdentifierRecorded` below.
 
 Counts are Warning events newly seen per sample, bucketed by the sample time (300 s resolution).
 Two limits. First, the harness recorded event **reasons**, not the objects they were about, so a
@@ -217,12 +276,72 @@ caused none). A 403 produces `AuthorizationDenied` (see below).
 
 ## What to do for each Ready reason
 
-Verdicts are from oasgen-provider 1.8.3's `go/rest-dynamic-controller/docs/ready-reasons.json`, the
-gated source for that tag (the oasgen-provider tests check it against the code). The repo-root
-`docs/rdc-ready-reasons.md` is an ungated prose copy: it says "converging" for
-`CreateRefusedPersistently` and `DriftNotConverging`, and it is stale. In later oasgen releases the
-verdict lives in `go/rest-dynamic-controller/docs/ready-reasons.md`. Do not derive the verdict from
-`clearsBy`: it says what clears a row, not the verdict word. "Terminal" means only a definition change clears it.
+**Where the verdicts come from, by version.**
+
+- **1.8.3:** `go/rest-dynamic-controller/docs/ready-reasons.json` carries `verdict` and `terminal` on
+  every row (37 rows, all `writer: RDC`). It is the gated source for that tag (the oasgen-provider
+  tests check it against the code). The repo-root `docs/rdc-ready-reasons.md` is an ungated prose copy:
+  it says "converging" for `CreateRefusedPersistently` and `DriftNotConverging`, and it is stale.
+- **1.11.0 (read from the 1.11.0 source, not run):** `ready-reasons.json` no longer carries `verdict`
+  or `terminal` on its rows (`schemaVersion` 1; its `_fields` block, `ready-reasons.json:7-31`, says
+  verdict "is a READER's classification" and "terminal" is "Not a row key in v1"). They live in
+  `go/rest-dynamic-controller/docs/ready-reasons.md`: the verdict table at lines 86-111
+  (`Ready/CreateRefusedPersistently` is `failed` at line 98) and the `terminal` section from line 113
+  (the table of `ours` against plumbing from line 161; `Ready/CreateRefusedPersistently` is at line 174). That file holds the 16
+  `Ready` rows this repo defines; the 12 `Ready` reasons and 6 `Synced` reasons that
+  `unstructured-runtime` defines are named in `_inheritedFrom` (`ready-reasons.json:201`,
+  `unstructured-runtime` v1.45.2) and their verdicts are in that repo's file, which was not read for
+  this page. The runbook entries below for those reasons keep the 1.8.3 verdict and say so.
+
+Do not derive the verdict from `clearsBy`: it says what clears a row, not the verdict word.
+"Terminal" is a classification: no retry, reconcile or passage of time clears it, so a person or a
+definition change must. At 1.11.0 `ready-reasons.md` states that no waiter is known to consume it
+and that `kubectl wait` behaves the same either way (measured upstream on 1.8.6 and 1.8.7, `ready-reasons.md:122-134`).
+
+### The reason set, 1.8.3 to 1.11.0
+
+Compared row by row (by `type` and `reason`) between the two tags' `ready-reasons.json`. Source: the
+two JSON files; the 1.11.0 line numbers are cited per row.
+
+- **Removed: none.** Nothing that 1.8.3 listed is gone from the code.
+- **Moved, not removed: 18 rows.** 12 `Ready` reasons (`Unavailable`, `Creating`, `Deleting`,
+  `Available`, `ReconcilePaused`, `ObserveFailed`, `CreateOutcomeUnknown`,
+  `CreateOutcomeUnanswerable`, `CreateOutcomeUnresolved`, `DeletionWaitsOnCreateOutcome`,
+  `CreateNotDeclared`, `UpdateNotDeclared`) and 6 `Synced` reasons (`ReconcileSuccess`,
+  `ReconcileError`, `ReconcilePaused`, `ReconcileDeferred`, `ManagementPolicyInvalid`,
+  `DeletionPolicyInvalid`) are no longer rows of this repo's file. They are named under
+  `_inheritedFrom` (`ready-reasons.json:201`), owned by `unstructured-runtime` v1.45.2. They are still
+  written by the 1.11.0 controller. The `Observed` and `ResolverDigestRecorded` rows are unchanged.
+- **Added: 5 rows**, all outside `Ready`, in `_nonReadyRows` (`ready-reasons.json:114`):
+  `Synced/CreateFailed` (line 116) and the four `UpdateBodyComplete` rows (lines 139 to 170). **No
+  new `Ready` reason was added.** Because they are not on `Ready`, no `Ready=False` alert (A4, A5) can
+  see them; the query for them is in "The `UpdateBodyComplete` condition" below.
+- **Re-keyed:** 1.8.3's `AuthorizationDenied` and `NoCreateVerbDeclared` appear at 1.11.0 as `Ready`
+  rows (and, for `AuthorizationDenied`, also `Synced`), as the runbook already said.
+- **Classification fields:** every row lost `verdict` and `terminal` from the JSON and gained
+  `clearsBy` where `status` is not `True`. The verdict of each of the 16 `Ready` rows the file still
+  holds is the same at 1.11.0 (`ready-reasons.md:86-111`) as at 1.8.3. The `terminal` classification
+  of several rows differs; see the next subsection.
+
+### `terminal` classification, 1.8.3 to 1.11.0
+
+Compared with 1.8.3's `terminal` values: at 1.8.3 `CreateRefusedPersistently` was `terminal: false`;
+at 1.11.0 `ready-reasons.md:174` classifies it **terminal: true**, "by DECISION, not by derivation"
+(`ready-reasons.md:188-193`; its `clearsBy` is `undetermined`, routes `outside` and `spec`,
+`ready-reasons.json:243`, because the controller keeps re-sending every resync). This is a
+**classification change only**. Upstream states that whether any waiter's or controller's behaviour
+changed with it is unmeasured (`ready-reasons.md:183-186`), and only `kubectl wait` was measured, as
+unaffected. This page makes no claim about behaviour: the reason is still reported while the
+controller keeps re-sending the create each resync, as measured on 1.8.3, and nothing here has been
+re-measured on 1.11.0.
+
+The same file lists these other rows as terminal at 1.11.0 that 1.8.3's JSON had as `false`:
+`SpecChangeNoUpdateVerb`, `SpecChangeOutsideCompareScope`, `CorrelationTokenMissing`
+(`ready-reasons.md:183-186`, "four rows flipped" with `CreateRefusedPersistently`), and `CreateFailed`,
+`UpdateFailed`, `AuthorizationDenied` (`ready-reasons.md:165-168`; the file does not say in which
+release they changed). `DispatchedButNotObserved` is the reverse: terminal at 1.8.3, `false` at 1.11.0
+(`ready-reasons.md:172, 201-205`, recoverable). Each is a classification change; none is a claim about
+behaviour.
 
 **Which of these can occur with this chart:** none of the chart's RestDefinitions declares a
 `dispatch` verb (searched `chart/templates`), so `CorrelationTokenMissing` and
@@ -277,7 +396,7 @@ verdict lives in `go/rest-dynamic-controller/docs/ready-reasons.md`. Do not deri
 
 ### Failed, but retried
 
-- **`CreateRefusedPersistently`**: Azure DevOps has refused the create for an hour; the controller keeps
+- **`CreateRefusedPersistently`** (classified terminal at 1.11.0, not at 1.8.3; a classification change only, see above): Azure DevOps has refused the create for an hour; the controller keeps
   re-sending it each resync (about 6 refused calls per CR per cycle, no taper, measured by a
   consumer; see the source comments) and `Synced=False/ReconcileError` carries the error.
   Read the vendor's answer in the controller log (`vendorResponse`) and correct the spec or the
@@ -318,7 +437,8 @@ verdict lives in `go/rest-dynamic-controller/docs/ready-reasons.md`. Do not deri
   exists with nothing pointing at it. **Do not delete the CR** (that leaves the object behind).
   Find the object and adopt it by writing its id into the status field (measured on `PolicyStatus`,
   0.72.0 to 0.76.0), or remove it in Azure DevOps. [Usage](./usage.md#kinds-that-can-leave-an-object-behind-in-azure-devops)
-  has the per-kind list endpoints and the steps. In the soak: 0 CRs.
+  has the per-kind list endpoints and the steps. In the soak: 0 CRs. On 1.11.0 it was measured on
+  `PolicyStatus` in a planted status-write race, 5 of 5 CRs (see the orphaned-object Warning above).
 
 ### Failed, will not clear on its own
 
@@ -326,7 +446,11 @@ verdict lives in `go/rest-dynamic-controller/docs/ready-reasons.md`. Do not deri
   apply (no update verb, or the field is outside the kind's `compareScope`). Nothing was sent to Azure
   DevOps. **Revert the edit**: `Ready` cleared in 7 s when measured (run d1055). Or change the kind
   in the RestDefinition (declare an update verb, or widen `compareScope`). The message names the
-  field and the generation. An edit made before an upgrade to 1.8.1 is not reported
+  field and the generation. Measured on 1.11.0 on three create-only fields of `updatable` kinds
+  (`TeamProject.capabilities`, `PullRequest.sourceRefName`, `PullRequest.targetRefName`): editing each
+  after creation gave `Ready=False/SpecChangeOutsideCompareScope` with the field named in the `Ready`
+  message, and Azure DevOps unchanged. No Event named the field; the controller log did.
+  `GitRepository.parentRepository` was not measured (the arm's vendor probe failed). An edit made before an upgrade to 1.8.1 is not reported
   ([usage](./usage.md#upgrading-oasgen-provider-to-181)). Measured case: `Queue`,
   `spec.authorizePipelines` edited after creation. `Synced` stays `True`.
 - **`DriftNotConverging`**: the same difference has been reported and the same update issued five
@@ -367,6 +491,41 @@ verdict lives in `go/rest-dynamic-controller/docs/ready-reasons.md`. Do not deri
   RestDefinitions carry no annotations, and all 25 were `Ready=True` and `Synced=True` on 0.96.0.)
 
 ### Other condition types
+
+**New at 1.11.0 (read from the source; the live regression added what is said under
+`UpdateBodyComplete`):** none of the following is a `Ready` reason, so `Ready=False` queries (A4, A5)
+cannot see them and no alert is derived from them.
+
+- **`Synced/CreateFailed`** (`ready-reasons.json:116`, `clearsBy: undetermined`, routes `outside` and
+  `spec`): the `Synced` copy of `Ready/CreateFailed`, written by the same call. Same remedy as
+  `CreateFailed` below: not measured.
+- **`UpdateBodyComplete`** is a new condition **type** (`condition.go:660-663` at the tag; four rows,
+  `ready-reasons.json:139-170`), written after an update when the controller prunes the request body
+  to the update schema. It is on its own type on purpose, so a prune is not read as a `Ready` fault
+  (`ready-reasons.md:214`). Its reasons:
+  - `UpdateBodyComplete` (`True`): 0 of N request-body paths were pruned. Healthy.
+  - `UpdateBodyPathsPruned` (`False`, `clearsBy: spec`): paths were dropped and not sent, and are
+    named in the message (at most 20 listed). Intended if the omission is deliberate; otherwise the
+    message's own remedies are an `inBody` field mapping, listing the field in the update schema, or
+    `spec.resource.pruneUpdateBody=false`. In the live regression no sampled CR carried it (see the
+    end of this list), so no kind of this chart was seen to produce it.
+  - `UpdateBodyPruneDisabled` (`Unknown`, `clearsBy: spec`): `spec.resource.pruneUpdateBody=false`, so
+    the whole body was sent unchecked. Not measured.
+  - `UpdateBodyNothingInspected` (`Unknown`, `clearsBy: spec`): the prune ran and examined no path.
+    Not measured.
+
+  To list CRs whose body was pruned: `kubectl get <kind> -A -o json | jq -r '.items[] | select(any(.status.conditions[]?; .type=="UpdateBodyComplete" and .status=="False")) | [.metadata.namespace,.metadata.name] | @tsv'`
+  (syntax-checked only; not run on a cluster).
+
+  Measured in the live regression (status samples, converged and unconverged CRs, 83 samples carried
+  the condition): `UpdateBodyComplete` was seen with `status=True`, reason `UpdateBodyComplete`, on
+  15 of the 25 kinds (`CheckApproval`, `CheckExclusiveLock`, `CheckRequiredTemplate`, `CheckTask`,
+  `Environment`, `Feed`, `FeedPermission`, `GitRepository`, `Group`, `PipelinePermission`,
+  `RepositoryPermission`, `ServiceEndpointGitHubToken`, `ServiceEndpointServicePrincipal`,
+  `ServiceEndpointToken`, `ServiceEndpointUsernamePassword`). No sample carried `UpdateBodyPathsPruned`,
+  `UpdateBodyPruneDisabled` or `UpdateBodyNothingInspected`, and there were 0 `UpdateBodyPruned` or
+  `UpdateBodyObjectEmptied` Events and 0 controller log lines naming them. The other 10 kinds were not
+  seen carrying it in those samples; that is not evidence that they never write it.
 
 `Observed` (`ResponseObtained` or `NoResponseBody`) and `ResolverDigestRecorded` (`DigestRecorded` or
 `DigestFieldAbsent`) are the controller's own and do not affect `Ready`. A parent that reads only
