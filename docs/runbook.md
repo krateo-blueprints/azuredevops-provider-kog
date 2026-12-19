@@ -648,6 +648,10 @@ The usage page has the [known issue](./usage.md#known-issue-deleting-an-environm
   `CheckExclusiveLock`, `CheckTask`, `CheckRequiredTemplate`.
 - Kubernetes does not order deletes. Deleting the `Environment` CR and its check CRs together, for example
   with `kubectl delete -f` on one file or by deleting a namespace, can hit this.
+- **oasgen-provider 1.17.0 does not change this (source, not measured on 1.17.0).** Its faster release of a
+  deleting object (unstructured-runtime v1.51.2) applies only when the external resource is observed absent.
+  The 403 here is an error, not an observed absence. Source: unstructured-runtime v1.51.2
+  `pkg/controller/worker.go`, guard `!observation.ResourceExists && meta.WasDeleted`.
 
 **Avoid it.** Delete the check CRs first and wait until they are gone, then delete the `Environment` CR:
 
