@@ -44,7 +44,13 @@ nothing was measured the text says "not measured" and gives only what the upstre
 > **Runbook reviewed against the 1.16.0 runtime: source only.** 1.16.0 source: no row of the reason
 > table this repo owns changed, four were added, and the alert definitions A1 to A9 do not depend on
 > any of the changes, so the thresholds are carried unchanged. They have not been re-derived on 1.16.0.
-> See "The reason set, 1.11.0 to 1.16.0" below. <!-- TODO(0.28.0 release): live regression 1.11.0 -> 1.16.0 results; confirm or correct A1 to A9 and the 1.16.0-source statements below before this PR leaves draft -->
+> See "The reason set, 1.11.0 to 1.16.0" below.
+>
+> The live regression of 1.11.0 to 1.16.0 (disposable GKE cluster, Kubernetes 1.36, 2026-12-19) was functional, not a
+> soak: 12 of 12 suites, 194 passed, 0 failed. Nothing it measured contradicts the 1.16.0-source statements below
+> (the `Queue` pool-name failure is now measured, and the three create-only drift reports match 1.11.0). It did not
+> re-derive A1 to A9, and it did not measure the 1.16.0-source reason additions, so those stay source-read. One
+> measured operational finding is under "A controller can miss a rollout after an `rdc.env` change" below.
 
 ## What the numbers are based on
 
@@ -385,7 +391,8 @@ by row with the same files at tag 1.11.0, by `type` and `reason`. Both files are
   effects are not measured: a `PullRequest` observe can now issue several list calls per pass instead of
   one, which can move the REST-call counts that A8 and A9 read, and every status gains
   `status.conditions[].observedGeneration` (`docs/log.md` at 1.16.0, PR #1278). No baseline for either
-  exists. <!-- TODO(0.28.0 release): live regression 1.11.0 -> 1.16.0 results; re-derive A8 and A9 if the PullRequest list volume shows -->
+  exists. The live regression on 1.16.0 (2026-12-19) did not count REST calls, so A8 and A9 were not re-derived;
+  it only showed that `$skip` and `$top` are honoured on a 92-item `PullRequest` list.
 - **Not a reason change, but read before a rollback.** 1.16.0 source (`docs/log.md`, issue 1285; read,
   not run): `oasgen-provider` moves provider-runtime to v1.34.0 and the default finalizer becomes
   `managedresource.krateo.io/finalizer`. After running 1.16.0, roll back only to an oasgen-provider whose
@@ -543,13 +550,19 @@ by row with the same files at tag 1.11.0, by `type` and `reason`. Both files are
 
 ### A Queue created by pool name (oasgen-provider#508; #1302 fixed upstream)
 
-1.16.0 source (read from the `Queue` RestDefinition, the oasgen-provider 1.16.0 source and its
-`docs/log.md`; **not measured on a cluster, to be measured on the next live run**). `Queue` is the one
+The failure below was **measured** on oasgen-provider 1.16.0 (disposable GKE cluster, 2026-12-19). The
+#1302 part is read from the `Queue` RestDefinition, the oasgen-provider 1.16.0 source and its `docs/log.md`,
+and was not measured. `Queue` is the one
 kind of this chart with a `dependentLookup`, and the lookup (`poolId`) is referenced only by the
 `create` field mapping, not by `get` or `findby`.
 
-- **Today: it fails loudly (#508).** The lookup cannot send `api-version`, so its request is expected
-  to fail. `lookup_runner.go:366` builds the typed referent-missing error only when a lookup found no
+- **Today: it fails loudly (#508), measured.** The lookup cannot send `api-version`, so its request fails.
+  Final conditions: `Ready=False`/`Creating` and `Synced=False`/`ReconcileError`, message `create failed:
+  running dependent lookups: dependent lookup "poolId" (GET /{organization}/_apis/distributedtask/pools):
+  missing query parameter: api-version`. `krateo.io/external-create-failed` was set;
+  `krateo.io/external-create-not-requested` was never set (18 of 18 samples over 5 minutes); no queue was created
+  at Azure DevOps. A control `Queue` with `spec.pool.id` for the same pool reached `Ready=True`. Read from the
+  source: `lookup_runner.go:366` builds the typed referent-missing error only when a lookup found no
   matching item, and the create path (`restResources.go:2080`, dispatch path `:1901`) branches only on
   that type; any other lookup error is an ordinary create error. Recognise it: `Ready=False`, a Warning
   event, a controller ERROR line naming the lookup, and `krateo.io/external-create-failed`;
@@ -580,7 +593,20 @@ kind of this chart with a `dependentLookup`, and the lookup (`poolId`) is refere
 - **`spec.pool.id` avoids both**: the lookup is guarded by `customResourceFieldAbsent spec.pool.id` and
   never runs. The usage page has the
   [known issue](./usage.md#known-issue-a-queue-created-by-pool-name-does-not-work-today-oasgen-provider508).
-  <!-- TODO(0.28.0 release): live regression 1.11.0 -> 1.16.0 results; measure the pool-name failure on a Queue -->
+
+### A controller can miss a rollout after an `rdc.env` change
+
+Measured once (n=1) on oasgen-provider 1.16.0, disposable GKE cluster, 2026-12-19; cause not known, reported
+upstream. After adding and then removing an `rdc.env` entry, all 25 controller ConfigMaps changed each time. On
+the first change 24 of 25 controller Deployments rolled; for `CheckRequiredTemplate` the Deployment generation
+advanced but no new ReplicaSet appeared, so the controller kept the previous environment until the second change
+rolled it. The second change rolled 25 of 25. On 1.11.0 both changes rolled 25 of 25.
+
+- **Check:** after changing `rdc.env`, compare `kubectl get rs` or `kubectl rollout history` per controller
+  Deployment before and after; every one should have a new ReplicaSet.
+- **Remedy:** for any that did not roll, `kubectl rollout restart deploy/<controller>`.
+- **Arm A (#588):** a change to only a Secret name in `rdc.resources` did not restart the controller, in both
+  passes, the same as on 1.11.0.
 
 ### The `Synced` condition
 
@@ -644,7 +670,7 @@ see them.
   no longer reads `UpdateBodyComplete=True` beside it (`docs/log.md`, 1.16.0). The three other
   `UpdateBodyComplete` reasons above are unchanged. To list CRs with the new condition, adapt the
   `UpdateBodyComplete` query above to `.type=="RequestBodyAddressable"` (syntax-checked only; not run).
-  <!-- TODO(0.28.0 release): live regression 1.11.0 -> 1.16.0 results; record which kinds write RequestBodyAddressable -->
+  Which kinds write `RequestBodyAddressable` was not recorded by the 1.16.0 live regression, so it stays unmeasured.
 
 `Observed` (`ResponseObtained` or `NoResponseBody`) and `ResolverDigestRecorded` (`DigestRecorded` or
 `DigestFieldAbsent`) are the controller's own and do not affect `Ready`. A parent that reads only

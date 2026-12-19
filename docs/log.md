@@ -88,8 +88,31 @@ Curated history; release notes live in GitHub Releases.
 - Known issue added to usage: `Queue` created by pool name fails today (oasgen-provider#508); the related #1302 stall is fixed upstream after 1.16.0 (f441413, oasgen-provider#1307) and not expected to coexist with #508 in a release (static reading and reasoning, not measured).
 - Measured (disposable GKE cluster, 2026-12-19): chart 0.28.0 on oasgen-provider 1.11.0 fails at install, the API server rejecting `PullRequest` `pagination.type` `offsetLimit` (supported: `continuationToken`, `pageNumber`). Order: `oasgen-provider-crds` then `oasgen-provider` to 1.16.0 on chart 0.27.0, then chart and config chart to 0.28.0.
 - <!-- TODO(0.28.0 release): release date -->
-- <!-- TODO(0.28.0 release): live regression 1.11.0 -> 1.16.0 results, filled in before this PR leaves draft -->
-- <!-- TODO(0.28.0 release): create-only fields (#91) and rename documentation, pending live measurements -->
+- Live regression 1.11.0 to 1.16.0 (disposable GKE cluster, Kubernetes 1.36, 2026-12-19): chart 0.27.0 on 1.11.0 had
+  25 of 25 RestDefinitions `Ready`; after the CRDs and provider moved to 1.16.0 (chart still 0.27.0) all 25
+  regenerated with the 1.16.0 build stamp; chart and config chart 0.27.0 to 0.28.0 changed exactly 1 spec
+  (`PullRequest`) and all 25 regenerated and were `Ready`. Check-build 25 of 25, 0 reconciler errors, 0 provider
+  restarts. A `GitRepository` created on 1.11.0 stayed `Ready` with the same id across both upgrades.
+- Live suites 12/12: 194 passed, 0 failed. Status-write refusal control matched; update-prune events (#972) 0, control
+  OK; boot control 25 of 25; `observedGeneration` passed on all 17 kinds with a converged CR.
+- `PullRequest` pagination: with 92 pull requests every `$skip` below 92 returned items and every `$skip` of 92 or more
+  none; control passed (`$top=1` at `$skip` 0, 1, 46 matched the list order). `$skip`/`$top` honoured, no cap seen up to 92.
+- `Queue` by `spec.pool.name` (#508), measured: fails loudly (`Ready=False`/`Creating`, `Synced=False`/`ReconcileError`,
+  `missing query parameter: api-version`); `external-create-failed` set, `external-create-not-requested` never set (18 of 18
+  samples over 5 min); no queue created; a control `Queue` with `spec.pool.id` was created. Remedy unchanged.
+- #91 create-only edits: `TeamProject.capabilities`, `PullRequest.sourceRefName` and `PullRequest.targetRefName` are reported
+  (`Ready=False/SpecChangeOutsideCompareScope`), vendor unchanged, as on 1.11.0. `GitRepository.parentRepository` not measured
+  (the fork exists, but the probe did not ask for `includeParent=true`); next run.
+- unstructured-runtime#191: Azure DevOps again refused a second same-name service connection (HTTP 409,
+  `DuplicateServiceConnectionException`), leaving 1.
+- Arm A (#588, a Secret-name-only change): the controller did not restart, in both passes, as on 1.11.0.
+- Known issue, observed once (n=1), reported upstream: after adding and then removing an `rdc.env` entry, all 25 ConfigMaps
+  changed; on the first change 24 of 25 Deployments rolled and the `CheckRequiredTemplate` one did not (generation advanced,
+  no new ReplicaSet) until the second change; the second rolled 25 of 25. On 1.11.0 both rolled 25 of 25. Cause not known.
+  Remedy: check the rollouts and `kubectl rollout restart deploy/<controller>` for any that did not roll.
+- Not measured: unpaged `findby` list sizes (#1240; the check needs at least 2 environments and there were 0, so see the 1.11.0
+  entry), the #1203 ORPHANED race (not exercised; no CR lost the race in 5 trials, not a pass; see the 1.11.0 entry), timing
+  baselines.
 
 ## 2026-12-17 — oasgen-provider 1.11.0 (chart 0.27.0)
 
