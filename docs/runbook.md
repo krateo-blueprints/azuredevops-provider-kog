@@ -602,6 +602,15 @@ the first change 24 of 25 controller Deployments rolled; for `CheckRequiredTempl
 advanced but no new ReplicaSet appeared, so the controller kept the previous environment until the second change
 rolled it. The second change rolled 25 of 25. On 1.11.0 both changes rolled 25 of 25.
 
+Re-measured 2026-12-19 (disposable GKE cluster, spot nodes, no node change or preemption during any
+repetition; oasgen-provider 1.16.0, chart 0.28.0): the same add-then-remove change repeated 3 times, 6 changes
+in all, rolled 25 of 25 controllers every time, so the miss did not reproduce. Overall on 1.16.0: 1 miss in 8
+changes. The cause is still not known; upstream ruled out one candidate (an update pass that aborted between
+the ConfigMap write and the restart) using the event record, and no other cause is confirmed. On a healthy
+change each controller Deployment's `metadata.generation` advances by 2 (spec write, then restart); the one
+miss advanced by 1 with no new ReplicaSet. A controller whose Deployment shows no new ReplicaSet and no
+`kubectl.kubernetes.io/restartedAt` change did not roll.
+
 - **Check:** after changing `rdc.env`, compare `kubectl get rs` or `kubectl rollout history` per controller
   Deployment before and after; every one should have a new ReplicaSet.
 - **Remedy:** for any that did not roll, `kubectl rollout restart deploy/<controller>`.

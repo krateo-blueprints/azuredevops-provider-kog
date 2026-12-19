@@ -11,6 +11,14 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-19 — docs: `rdc.env` rollout re-measured (no release)
+
+- The known issue "a controller can miss a rollout after an `rdc.env` change" was re-measured on
+  oasgen-provider 1.16.0 (chart 0.28.0): 6 further changes, 25 of 25 controllers rolled each time; overall 1
+  miss in 8 changes, cause still unknown.
+- Added the measured check (Deployment `metadata.generation` advances by 2 on a healthy change, by 1 with no
+  new ReplicaSet on the miss) and renamed the usage heading to "(measured: 1 in 8 changes)".
+
 ## 2026-12-19 — chart 0.28.1 (annotation only)
 
 Released 2026-12-19 as chart 0.28.1.
