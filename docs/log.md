@@ -11,9 +11,9 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
-## Unreleased — chart 0.28.1 (annotation only)
+## 2026-12-19 — chart 0.28.1 (annotation only)
 
-<!-- TODO(0.28.1 release): release date -->
+Released 2026-12-19 as chart 0.28.1.
 
 - Both charts (`chart` and `config-chart`) now declare the oasgen-provider 1.16.0 floor as
   `krateo.io/requires-oasgen-provider` and `krateo.io/requires-oasgen-provider-crd` (`>= 1.16.0`), each with a
