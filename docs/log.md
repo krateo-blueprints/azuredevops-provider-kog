@@ -26,7 +26,7 @@ Curated history; release notes live in GitHub Releases.
   issue stay measured on 1.16.0 and were not re-measured on 1.17.0.
 - Runbook checked against the 1.16.0...1.17.0 diff (21 files): none defines a reason or message it quotes; `ready-reasons.json`
   changed only its `_inheritedFrom` tag.
-- 1.17.0's two feature changes (an `x-kubernetes-map-type` declared in an OpenAPI document reaching the generated CRD, and atomic maps treating unnamed remote keys as drift) apply only to documents that declare `x-kubernetes-map-type`. None of the chart's 25 OpenAPI documents does (grep: 0 hits; control: the `x-ms-` extensions hit all 25), so both are inert for this chart and the floors stay `>= 1.16.0`.
+- 1.17.0's two feature changes (an `x-kubernetes-map-type` declared in an OpenAPI document reaching the generated CRD, and atomic maps treating unnamed remote keys as drift) apply only to documents that declare `x-kubernetes-map-type`. None of the chart's 25 OpenAPI documents does (grep: 0 hits; control: the `x-ms-` extensions hit all 25), so both are inert for this chart and the floors stay `>= 1.16.0`. Enforced by a CI check (`hack/check-no-map-type.sh`, job `no-map-type`).
 - Added "Upgrading oasgen-provider to 1.17.0" to usage.
 
 ## 2026-12-19 — docs: delete checks before their Environment (no release)
