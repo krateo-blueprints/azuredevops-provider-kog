@@ -636,6 +636,8 @@ Starting from chart 0.27.0 on oasgen-provider 1.11.0:
 2. `helm upgrade` `oasgen-provider` to 1.16.0, with chart 0.27.0 still installed.
 3. Only then `helm upgrade` the chart and the config chart to 0.28.0.
 
+From chart 0.28.1 both charts declare this floor as `krateo.io/requires-oasgen-provider` and `krateo.io/requires-oasgen-provider-crd` annotations (`>= 1.16.0`), which the Krateo installer's floor gate reads.
+
 The wrong order fails loudly at install, with the error above. Nothing half-applied is known, but that
 was not measured.
 

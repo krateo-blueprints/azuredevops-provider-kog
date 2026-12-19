@@ -11,6 +11,19 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-19 — chart 0.28.1 (annotation only)
+
+Released 2026-12-19 as chart 0.28.1.
+
+- Both charts (`chart` and `config-chart`) now declare the oasgen-provider 1.16.0 floor as
+  `krateo.io/requires-oasgen-provider` and `krateo.io/requires-oasgen-provider-crd` (`>= 1.16.0`), each with a
+  `-reason` sibling. The Krateo installer's floor gate reads these and refuses a wrong-order install itself,
+  instead of leaving the API server to reject the `PullRequest` RestDefinition.
+- No template or values change. This chart is not an installer component yet, so today the annotations are a
+  machine-readable record of the rule that was previously only in `docs/usage.md`.
+- The config chart keeps the floor too: its `<Kind>Configuration` objects exist only after oasgen-provider
+  has processed this chart's RestDefinitions.
+
 ## Unreleased — shared workflows 3.10.2, pinned-uses 1.15.2
 
 - Moved the four `krateo-platformops/.github` reusable-workflow pins from 3.8.1 (`b963a32a…`) to 3.10.2
