@@ -30,7 +30,8 @@ spec:
     # match by name (an ambiguous or absent match never picks a pool). Skipped when spec.pool.id is given.
     #
     # BLOCKED UPSTREAM (oasgen-provider#508): a lookup cannot send the api-version every Azure DevOps
-    # endpoint requires. On oasgen-provider 1.16.0 this lookup fails (measured: "missing query parameter: api-version").
+    # endpoint requires. On oasgen-provider 1.16.0 this lookup fails (measured: "missing query parameter: api-version";
+    # not re-measured on 1.17.0; upstream issue still open).
     # Until it lands, CRs set spec.pool.id (the lookup is then skipped). The declaration is kept as is,
     # so pool names start working without a CRD change once lookups can carry static queries.
     dependentLookups:

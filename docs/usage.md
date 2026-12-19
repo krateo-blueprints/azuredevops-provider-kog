@@ -1,7 +1,7 @@
 ---
 type: Usage
 title: azuredevops-provider-kog — usage
-description: How to install azuredevops-provider-kog on a cluster running oasgen-provider 1.16.0, provide the Azure DevOps PAT, know what the controller logs unredacted, and migrate from the unmigrated classic provider or legacy KOG chart.
+description: How to install azuredevops-provider-kog on a cluster running oasgen-provider 1.17.0, provide the Azure DevOps PAT, know what the controller logs unredacted, and migrate from the unmigrated classic provider or legacy KOG chart.
 resource: oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog
 tags: [krateo, kog, usage, install, migration]
 timestamp: 2026-11-07T00:00:00Z
@@ -11,8 +11,8 @@ timestamp: 2026-11-07T00:00:00Z
 
 ## Prerequisites
 
-- Kubernetes **>= 1.36** (required by the oasgen-provider 1.16.0 chart).
-- oasgen-provider **1.16.0** (chart 0.28.0 requires 1.16.0 or later): install the `oasgen-provider-crds` chart, then `oasgen-provider`.
+- Kubernetes **>= 1.36** (required by the oasgen-provider 1.17.0 chart).
+- oasgen-provider **1.17.0** (chart 0.29.0 pins 1.17.0 and still works on 1.16.0; the floor stays 1.16.0): install the `oasgen-provider-crds` chart, then `oasgen-provider`.
   [examples/dev-cluster](../examples/dev-cluster/README.md) has the commands.
 - An Azure DevOps PAT in a Secret. The PAT goes in the Configuration's basic-auth `password`.
 
@@ -385,19 +385,19 @@ created at Azure DevOps and the CR never reported `Ready` or `Synced` True. The 
 `Queue` with `spec.pool.id` for the same pool reached `Ready=True` and was created. It fails loudly. See the
 comment in `chart/templates/rd-queue.yaml`.
 
-**2. A related stall (oasgen-provider#1302) is fixed upstream, and is not expected to coexist with #508.**
+**2. A related stall (oasgen-provider#1302) is fixed in oasgen-provider 1.17.0, and is not expected to coexist with #508.**
 Labels: *source-read* is a static reading of code or docs; *reasoned* is an inference. Nothing here was measured.
+The 1.17.0 regression did not exercise the fix: no resource was in that state.
 
 - *Source-read:* on 1.16.0 the #1302 stall exists for a kind whose `dependentLookup` is declared on
   `create` only, which is `Queue`'s `poolId` (oasgen-provider 1.16.0 `docs/log.md`, "Known issue: a
   resource whose dependency was created after it can stall, reporting "up to date" (issue 1302)").
   `spec.pool.name` cannot reach it on 1.16.0, because the lookup errors (point 1) before a create is
   declined for a missing referent.
-- *Source-read:* the stall was fixed upstream after 1.16.0, in commit f441413 (oasgen-provider#1307). The
-  fix reads only the create annotations, never the cause of the decline, so it covers a create declined
-  for a missing referent whatever its cause: Observe then reports the queue absent and Create retries on
-  its recheck timer instead of latching. The fix is on oasgen-provider `main`, 2 commits after tag
-  1.16.0, and is in no release.
+- *Source-read:* the stall was fixed upstream after 1.16.0, in commit f441413 (oasgen-provider#1307), and is
+  released in oasgen-provider 1.17.0 (its `docs/log.md` section for 1.17.0). A declined create is no longer
+  reported as converged: Observe reports the queue absent and Create retries on its recheck timer instead
+  of latching. The stall described here is therefore a 1.16.0 behaviour; it was not re-measured on 1.17.0.
 - *Reasoned:* oasgen-provider tags are cut from `main` and there are no release branches, so the release
   that fixes #508 is expected to carry f441413 too. The exception is a maintenance release cut from an
   older tag. So the two are not expected to coexist in a release.
@@ -424,7 +424,7 @@ Labels: *source-read* is a static reading of code or docs; *reasoned* is an infe
 the guard `when: customResourceFieldAbsent spec.pool.id`. Use it.
 
 - **Upstream:** oasgen-provider#508 (open, no milestone, no fix commits); oasgen-provider#1302, fixed by
-  oasgen-provider#1307.
+  oasgen-provider#1307 (released in 1.17.0).
   <https://github.com/krateo-platformops/oasgen-provider/issues/508>
 
 ### Fixed in 0.98.0: a refused create is checked for an existing object before it is retried
@@ -621,6 +621,28 @@ Measured in run runout1 (1.8.2, agentless pipelines): `state` `inProgress` with 
 `completed` with the result; `Ready` was `False`/`Creating` for about 10 s, then `True` while the run
 was still in progress. See the [log](log.md).
 
+### Upgrading oasgen-provider to 1.17.0
+
+Chart 0.29.0 pins oasgen-provider 1.17.0. From chart 0.28.x on oasgen-provider 1.16.0:
+
+1. `helm upgrade` `oasgen-provider-crds` to 1.17.0.
+2. `helm upgrade` `oasgen-provider` to 1.17.0.
+3. `helm upgrade` the chart and the config chart to 0.29.0.
+
+Nothing else. The oasgen-provider `helm/` directory (CRDs, values, RBAC) is unchanged between 1.16.0 and 1.17.0
+(GitHub compare API: 0 helm files; the control, 1.11.0 to 1.16.0, shows 2), and chart 0.29.0 changes no
+RestDefinition, so there is no chart change and no order beyond the usual CRDs chart, then provider. The
+floor stays `>= 1.16.0`: the chart still works on 1.16.0. The 1.16.0 section below keeps its own order for
+upgrades from 1.11.0.
+
+What 1.17.0 changes at runtime, from its `docs/log.md` (source-read): a create declined for a missing
+referent is no longer reported as converged (issue 1302), so a resource stalled that way begins creating at
+Azure DevOps on the first observe after the upgrade; and a deleting object observed absent is dispatched a
+Delete at once. Measured (disposable GKE cluster, Kubernetes 1.36, 2026-12-19; oasgen-provider 1.16.0 to 1.17.0
+with chart 0.28.1): every RestDefinition was regenerated by 1.17.0, a resource created on 1.16.0 stayed
+`Ready` with the same Azure DevOps id, and all suites passed (194 checks, 0 failures). The regression did not
+exercise the 1302 fix: no resource was in that state.
+
 ### Upgrading oasgen-provider to 1.16.0
 
 **Chart 0.28.0 needs oasgen-provider 1.16.0 or later.** Chart 0.28.0 declares `pagination` of type
@@ -673,7 +695,8 @@ RestDefinitions render, 0 errors, 64 warnings):
   `ObserveAddressedWithoutRecoveryRoute` has 0 findings on this chart.
 - **A known issue to read before upgrading a cluster that creates `Queue` CRs by pool name:**
   [a Queue created by pool name does not work today](#known-issue-a-queue-created-by-pool-name-does-not-work-today-oasgen-provider508)
-  (oasgen-provider#508, measured on 1.16.0; the related #1302 stall is fixed upstream).
+  (oasgen-provider#508, measured on 1.16.0 and not re-measured on 1.17.0, upstream issue still open; the related
+  #1302 stall is fixed in 1.17.0).
 - **A known issue to read before changing the controllers' environment:**
   [a controller can miss a rollout after an `rdc.env` change](#known-issue-a-controller-can-miss-a-rollout-after-an-rdcenv-change-measured-1-in-8-changes).
 
@@ -758,6 +781,10 @@ After changing `rdc.env`, check that every controller Deployment rolled, for exa
   `CheckExclusiveLock`, `CheckTask`, `CheckRequiredTemplate`.
 - Kubernetes does not order deletes. Deleting the `Environment` CR and its check CRs together, for example
   with `kubectl delete -f` on one file or by deleting a namespace, can hit this.
+- **oasgen-provider 1.17.0 does not change this (source, not measured on 1.17.0).** Its faster release of a
+  deleting object (unstructured-runtime v1.51.2) applies only when the external resource is observed absent.
+  The 403 here is an error, not an observed absence. Source: unstructured-runtime v1.51.2
+  `pkg/controller/worker.go`, guard `!observation.ResourceExists && meta.WasDeleted`.
 
 **Avoid it.** Delete the check CRs first and wait until they are gone, then delete the `Environment` CR:
 

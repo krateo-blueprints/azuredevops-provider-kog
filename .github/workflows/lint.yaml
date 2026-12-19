@@ -9,7 +9,7 @@ on:
 env:
   # The oasgen-provider release the chart is built and live-tested against. oasgen-render ships in
   # this image; preflight-refs resolves this literal reference against the registry.
-  OASGEN_IMAGE: ghcr.io/krateo-platformops/oasgen-provider:1.16.0
+  OASGEN_IMAGE: ghcr.io/krateo-platformops/oasgen-provider:1.17.0
 
 jobs:
   # krateo-blueprints/charts PUBLISHING.md rule 9: every reusable workflow this repository calls is pinned by
@@ -63,6 +63,18 @@ jobs:
           key: ado-specs-${{ hashFiles('hack/oas-recipes/*.yaml') }}
       - run: python3 hack/fetch-specs.py hack/oas-recipes .specs
       - run: python3 hack/trim-oas.py --check .specs hack/oas-recipes chart/assets
+
+  # oasgen-provider >= 1.17.0 makes `x-kubernetes-map-type` in an OpenAPI document live: it reaches the
+  # generated CRD and an atomic map treats unnamed remote keys as drift. None of the chart's documents
+  # declares it, so both changes are inert here; this keeps that true. Fails if the document count does
+  # not match the RestDefinition templates, so a path typo cannot pass vacuously.
+  no-map-type:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - run: hack/check-no-map-type.sh chart/assets chart/templates
 
   # Renders every RestDefinition through oasgen-provider's own generator (oasgen-render) and fails
   # on generation errors, on verb query parameters leaking into a spec (fixing one later is a CRD

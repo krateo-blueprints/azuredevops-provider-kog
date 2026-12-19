@@ -1,7 +1,7 @@
 ---
 type: Runbook
 title: azuredevops-provider-kog — operator runbook and alerts
-description: What to watch and what to do when running azuredevops-provider-kog on oasgen-provider 1.8.3 (chart 0.26.0), 1.11.0 (chart 0.27.0) or 1.16.0 (chart 0.28.0) — alert thresholds derived from a 61.8 h soak baseline measured on 1.8.3, and a step for every Ready reason the controllers can write.
+description: What to watch and what to do when running azuredevops-provider-kog on oasgen-provider 1.8.3 (chart 0.26.0), 1.11.0 (chart 0.27.0), 1.16.0 (chart 0.28.0) or 1.17.0 (chart 0.29.0) — alert thresholds derived from a 61.8 h soak baseline measured on 1.8.3, and a step for every Ready reason the controllers can write.
 resource: oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog
 tags: [runbook, alerts, operations, ready-reasons, soak]
 timestamp: 2026-12-09T00:00:00Z
@@ -11,7 +11,7 @@ timestamp: 2026-12-09T00:00:00Z
 
 This page is for the person who runs the provider. It covers chart **0.26.0** on oasgen-provider
 **1.8.3**, chart **0.27.0** on oasgen-provider **1.11.0** and chart **0.28.0** on oasgen-provider
-**1.16.0**: the alerts to set up, the number behind
+**1.16.0** and chart **0.29.0** on oasgen-provider **1.17.0**: the alerts to set up, the number behind
 each threshold, and what to do for every `Ready` reason the generated controllers can write.
 
 **Which version each statement is about.** Every measured number on this page (the soak, the alert
@@ -28,6 +28,9 @@ upgrade `oasgen-provider-crds` and `oasgen-provider` to 1.16.0 first, with chart
 and only then the chart and the config chart to 0.28.0. See
 [usage](./usage.md#upgrading-oasgen-provider-to-1160).
 
+**Upgrade to 1.17.0.** `oasgen-provider-crds`, then `oasgen-provider`, then chart 0.29.0; nothing else. See
+[usage](./usage.md#upgrading-oasgen-provider-to-1170).
+
 > **Runbook reviewed against the 1.11.0 runtime: source, plus a functional live regression.** The
 > alert thresholds A1 to A9 are the 1.8.3 soak values and were **not re-derived** on 1.11.0: the live
 > regression (kind cluster, Kubernetes 1.36, 2026-12-17; upgrade 1.8.3 to 1.11.0, all 25
@@ -41,6 +44,13 @@ and only then the chart and the config chart to 0.28.0. See
 Every threshold below comes from one measurement, the 72 h soak, and says how it was derived. Where
 nothing was measured the text says "not measured" and gives only what the upstream source states.
 
+> **Checked against the 1.16.0 to 1.17.0 diff.** The oasgen-provider compare 1.16.0...1.17.0 has 21 files, none
+> defining a reason or message this runbook quotes. Checked: `go/rest-dynamic-controller/docs/ready-reasons.json`
+> (only the `_inheritedFrom.tag` line changed, v1.51.1 to v1.51.2; the reason lists are untouched),
+> `docs/ready-reasons.md` (not in the diff), and `restResources.go` and `create_in_flight.go` (the guard that
+> reports a declined create absent, issue 1302; no reason string added or changed). Statements below are
+> 1.16.0 statements and were not re-measured on 1.17.0.
+>
 > **Runbook reviewed against the 1.16.0 runtime: source only.** 1.16.0 source: no row of the reason
 > table this repo owns changed, four were added, and the alert definitions A1 to A9 do not depend on
 > any of the changes, so the thresholds are carried unchanged. They have not been re-derived on 1.16.0.
@@ -430,7 +440,7 @@ by row with the same files at tag 1.11.0, by `type` and `reason`. Both files are
   cleared at the next sample. The source warns that two of the four code paths that set it never
   clear by themselves (a lookup whose referent never appears, for example a typo). If the message
   names a referent, create it or correct the name in the spec. Not measured beyond that. A `Queue` that
-  stays `Pending` while its controller logs `External resource is up to date` is the #1302 latch (fixed upstream, not expected on a released build) in
+  stays `Pending` while its controller logs `External resource is up to date` is the #1302 latch (fixed in 1.17.0, not expected there) in
   [A Queue created by pool name](#a-queue-created-by-pool-name-oasgen-provider508-1302-fixed-upstream).
 - **`Creating`**: the runtime's reason for a create. It does **not** mean a create is in flight: a
   healthy resource can read `Creating` until the next resync. If it stays, read `Synced`: a
@@ -567,11 +577,12 @@ kind of this chart with a `dependentLookup`, and the lookup (`poolId`) is refere
   that type; any other lookup error is an ordinary create error. Recognise it: `Ready=False`, a Warning
   event, a controller ERROR line naming the lookup, and `krateo.io/external-create-failed`;
   `krateo.io/external-create-not-requested` is not set, so nothing latches. Remedy: set `spec.pool.id`.
-- **The #1302 stall: fixed upstream, not expected here.** Source-read: it exists on 1.16.0 for a `Queue`
+- **The #1302 stall: fixed in 1.17.0, not expected there.** Source-read: it exists on 1.16.0 for a `Queue`
   applied before its pool, but `spec.pool.name` cannot reach it there; it was fixed after 1.16.0 in
-  oasgen-provider f441413 (#1307), which is in no release yet. Reasoned: releases are cut from `main`, so
-  the release that fixes #508 is expected to carry it (exception: a maintenance release from an older
-  tag). **If you ever see it**, for example on a build with the #508 fix but not f441413: `Ready=False`
+  oasgen-provider f441413 (#1307) and is released in 1.17.0. The 1.17.0 regression did not exercise it (no
+  resource was in that state), and #508 was not re-measured on 1.17.0 (upstream issue still open). Reasoned:
+  releases are cut from `main`, so the release that fixes #508 is expected to carry it (exception: a
+  maintenance release from an older tag). **If you ever see it**, for example on a build with the #508 fix but not f441413: `Ready=False`
   with reason `Pending` while the controller logs `External resource is up to date` indefinitely, for a
   queue never created; `kubectl delete` wedges, reporting `DeletionWaitsOnCreateOutcome`; no error is
   logged. Which annotations a latched `Queue` carries was not read from the controller's write sites and
@@ -637,6 +648,10 @@ The usage page has the [known issue](./usage.md#known-issue-deleting-an-environm
   `CheckExclusiveLock`, `CheckTask`, `CheckRequiredTemplate`.
 - Kubernetes does not order deletes. Deleting the `Environment` CR and its check CRs together, for example
   with `kubectl delete -f` on one file or by deleting a namespace, can hit this.
+- **oasgen-provider 1.17.0 does not change this (source, not measured on 1.17.0).** Its faster release of a
+  deleting object (unstructured-runtime v1.51.2) applies only when the external resource is observed absent.
+  The 403 here is an error, not an observed absence. Source: unstructured-runtime v1.51.2
+  `pkg/controller/worker.go`, guard `!observation.ResourceExists && meta.WasDeleted`.
 
 **Avoid it.** Delete the check CRs first and wait until they are gone, then delete the `Environment` CR:
 
