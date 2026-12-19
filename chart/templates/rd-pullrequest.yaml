@@ -60,6 +60,27 @@ spec:
         path: /{organization}/{project}/_apis/git/repositories/{repositoryId}/pullrequests
         itemsPath: value
         identifiersMatchPolicy: AND
+        # The list pages by $skip/$top and reports no total and no continuation token, so the walk is
+        # offsetLimit ended by an empty page (oasgen-provider docs/restdefinition-crd-reference.md at
+        # 1.16.0). Without it the findby reads ONE page, and a pull request past it is reported absent
+        # and created again. The window advances by the items RECEIVED, so a server that clamps $top
+        # cannot make the walk skip anything. limit is optional and never judges the end; 100 is a
+        # request size, not an assumption. maxPages is required with no default: 100 pages bounds the
+        # search at 10000 pull requests per branch pair, and exhausting it reports "stopped looking",
+        # never absence.
+        pagination:
+          type: offsetLimit
+          offsetLimit:
+            request:
+              offsetIn: query
+              offsetPath: $skip
+              startOffset: 0
+              limitIn: query
+              limitPath: $top
+              limit: 100
+            response:
+              endsOnEmptyPage: true
+            maxPages: 100
         fieldMapping:
           - inQuery: '["searchCriteria.sourceRefName"]'
             inCustomResource: spec.sourceRefName

@@ -1,7 +1,7 @@
 ---
 type: Runbook
 title: azuredevops-provider-kog — operator runbook and alerts
-description: What to watch and what to do when running azuredevops-provider-kog on oasgen-provider 1.8.3 (chart 0.26.0) or 1.11.0 (chart 0.27.0) — alert thresholds derived from a 61.8 h soak baseline measured on 1.8.3, and a step for every Ready reason the controllers can write.
+description: What to watch and what to do when running azuredevops-provider-kog on oasgen-provider 1.8.3 (chart 0.26.0), 1.11.0 (chart 0.27.0) or 1.16.0 (chart 0.28.0) — alert thresholds derived from a 61.8 h soak baseline measured on 1.8.3, and a step for every Ready reason the controllers can write.
 resource: oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog
 tags: [runbook, alerts, operations, ready-reasons, soak]
 timestamp: 2026-12-09T00:00:00Z
@@ -10,7 +10,8 @@ timestamp: 2026-12-09T00:00:00Z
 # Operator runbook and alerts
 
 This page is for the person who runs the provider. It covers chart **0.26.0** on oasgen-provider
-**1.8.3** and chart **0.27.0** on oasgen-provider **1.11.0**: the alerts to set up, the number behind
+**1.8.3**, chart **0.27.0** on oasgen-provider **1.11.0** and chart **0.28.0** on oasgen-provider
+**1.16.0**: the alerts to set up, the number behind
 each threshold, and what to do for every `Ready` reason the generated controllers can write.
 
 **Which version each statement is about.** Every measured number on this page (the soak, the alert
@@ -19,6 +20,13 @@ from two places. One is the live regression of 1.8.3 to 1.11.0 on a kind cluster
 2026-12-17), a functional regression and not a soak. The other is the oasgen-provider source at tag
 1.11.0; statements read only from it are labelled "1.11.0 source" and were not run on a cluster. Where
 a 1.8.3 statement was replaced or extended, both versions are given.
+The parts that differ in 1.16.0 were read from the oasgen-provider source and `docs/log.md` at tag
+1.16.0 (commit 73cee92) and are labelled "1.16.0 source": they were not run on a cluster.
+
+**Upgrade order for 1.16.0 (measured).** Chart 0.28.0 fails at install on oasgen-provider 1.11.0, so
+upgrade `oasgen-provider-crds` and `oasgen-provider` to 1.16.0 first, with chart 0.27.0 still installed,
+and only then the chart and the config chart to 0.28.0. See
+[usage](./usage.md#upgrading-oasgen-provider-to-1160).
 
 > **Runbook reviewed against the 1.11.0 runtime: source, plus a functional live regression.** The
 > alert thresholds A1 to A9 are the 1.8.3 soak values and were **not re-derived** on 1.11.0: the live
@@ -32,6 +40,17 @@ a 1.8.3 statement was replaced or extended, both versions are given.
 
 Every threshold below comes from one measurement, the 72 h soak, and says how it was derived. Where
 nothing was measured the text says "not measured" and gives only what the upstream source states.
+
+> **Runbook reviewed against the 1.16.0 runtime: source only.** 1.16.0 source: no row of the reason
+> table this repo owns changed, four were added, and the alert definitions A1 to A9 do not depend on
+> any of the changes, so the thresholds are carried unchanged. They have not been re-derived on 1.16.0.
+> See "The reason set, 1.11.0 to 1.16.0" below.
+>
+> The live regression of 1.11.0 to 1.16.0 (disposable GKE cluster, Kubernetes 1.36, 2026-12-19) was functional, not a
+> soak: 12 of 12 suites, 194 passed, 0 failed. Nothing it measured contradicts the 1.16.0-source statements below
+> (the `Queue` pool-name failure is now measured, and the three create-only drift reports match 1.11.0). It did not
+> re-derive A1 to A9, and it did not measure the 1.16.0-source reason additions, so those stay source-read. One
+> measured operational finding is under "A controller can miss a rollout after an `rdc.env` change" below.
 
 ## What the numbers are based on
 
@@ -168,7 +187,8 @@ kube_deployment_status_replicas_available{namespace="krateo-system", deployment=
 
 ### A4, A5, A6: CR conditions (no metric; `kubectl` queries)
 
-A4, failed-verdict reasons per oasgen-provider 1.8.3's `ready-reasons.json` (verdict `failed`; at 1.11.0 the 12 of these that this repo defines are `failed` in `ready-reasons.md:86-111`, and the 5 runtime-owned ones, `CreateNotDeclared`, `CreateOutcomeUnknown`, `CreateOutcomeUnanswerable`, `CreateOutcomeUnresolved` and `DeletionWaitsOnCreateOutcome`, keep their 1.8.3 verdict because their 1.11.0 table lives in `unstructured-runtime` and was not read):
+A4, failed-verdict reasons per oasgen-provider 1.8.3's `ready-reasons.json` (verdict `failed`; at 1.11.0 the 12 of these that this repo defines are `failed` in `ready-reasons.md:86-111`, and the 5 runtime-owned ones, `CreateNotDeclared`, `CreateOutcomeUnknown`, `CreateOutcomeUnanswerable`, `CreateOutcomeUnresolved` and `DeletionWaitsOnCreateOutcome`, keep their 1.8.3 verdict because their 1.11.0 table lives in `unstructured-runtime` and was not read;
+1.16.0 source: the 17 `Ready` rows this repo owns are in `ready-reasons.md:98-125`, and the one new `failed` row is `PaginationNotWalkable`, line 118, so add it to the list below when running 1.16.0; `PaginationTotalContradicted` is `converging` and does not belong to A4):
 `CreateRefusedPersistently`, `DriftNotConverging`, `SpecChangeNoUpdateVerb`,
 `SpecChangeOutsideCompareScope`, `CreateUnreachable`, `CreateFailed`, `UpdateFailed`,
 `AuthorizationDenied`, `NoIdentifierRecorded`, `NoCreateVerbDeclared`, `CreateNotDeclared`,
@@ -343,6 +363,44 @@ release they changed). `DispatchedButNotObserved` is the reverse: terminal at 1.
 (`ready-reasons.md:172, 201-205`, recoverable). Each is a classification change; none is a claim about
 behaviour.
 
+### The reason set, 1.11.0 to 1.16.0
+
+1.16.0 source (read, not run): `ready-reasons.json` and `ready-reasons.md` at tag 1.16.0 compared row
+by row with the same files at tag 1.11.0, by `type` and `reason`. Both files are schema v1.
+
+- **Removed: none. Changed: none.** The 27 rows of 1.11.0 are present at 1.16.0 with identical fields.
+- **Added: 4 rows**, 31 in all. Two are `Ready` reasons: `PaginationNotWalkable` (`ready-reasons.json:328`,
+  verdict `failed`, `clearsBy: spec`) and `PaginationTotalContradicted` (`ready-reasons.json:335`,
+  verdict `converging`, `clearsBy: undetermined`; `ready-reasons.md:118-119`). Two are not on `Ready`:
+  `RequestBodyAddressable/SpecFieldNotSendable` (line 188) and `UpdateBodyComplete/UpdateBodyFieldsUnsendable`
+  (line 180). The notes are at `ready-reasons.md:257-277`.
+- **Inherited reasons grew.** `_inheritedFrom` now names `unstructured-runtime` **v1.51.1** (1.11.0:
+  v1.45.2) and lists 14 `Ready` names and 7 non-`Ready` rows. New names: `Ready/CreateWithheldByPolicy`,
+  `Ready/NotObserved` and `Synced/NotObserved`. Their rows are in that repo's `docs/ready-reasons.md`
+  at v1.51.1, read for this page: `CreateWithheldByPolicy` (`Ready=False`, `clearsBy: undetermined`:
+  create is withheld because the object's `krateo.io/management-policy` does not allow it; routes are an
+  annotation edit, or the resource being created outside Krateo and observed) and `NotObserved`
+  (`Ready=Unknown`, `clearsBy: controller`: the runtime retracted a verdict it had written and has no
+  current one; the next pass replaces it; consumers read it as converging). Their verdict words were
+  not read from a rollup, so no verdict is claimed for them here.
+- **Which can occur with this chart.** `PaginationNotWalkable` and `PaginationTotalContradicted` need a
+  findby `pagination` block. At 0.28.0 five kinds declare one: `Environment`, `Group`, `Pipeline` and
+  `TeamProject` (continuationToken) and `PullRequest` (offsetLimit, new in 0.28.0). Whether any of them
+  ever writes either reason is **not measured**.
+- **The A1 to A9 thresholds.** Nothing in the 1.16.0 tables changes a definition of A1 to A9. Two
+  effects are not measured: a `PullRequest` observe can now issue several list calls per pass instead of
+  one, which can move the REST-call counts that A8 and A9 read, and every status gains
+  `status.conditions[].observedGeneration` (`docs/log.md` at 1.16.0, PR #1278). No baseline for either
+  exists. The live regression on 1.16.0 (2026-12-19) did not count REST calls, so A8 and A9 were not re-derived;
+  it only showed that `$skip` and `$top` are honoured on a 92-item `PullRequest` list.
+- **Not a reason change, but read before a rollback.** 1.16.0 source (`docs/log.md`, issue 1285; read,
+  not run): `oasgen-provider` moves provider-runtime to v1.34.0 and the default finalizer becomes
+  `managedresource.krateo.io/finalizer`. After running 1.16.0, roll back only to an oasgen-provider whose
+  provider-runtime is v1.27.0 or newer: 1.8.2, 1.8.3, 1.11.0 and 1.15.0 (their `go.mod`). On 1.8.1 and
+  older (provider-runtime v1.21.1; chart 0.24.0 and older) deletes hang in `Terminating` with no event.
+  The log entry also says "older than v1.28.0", which disagrees with its own statement that v1.27.0
+  understands both names; v1.27.0 is used here. This chart's pin is not affected by a forward upgrade.
+
 **Which of these can occur with this chart:** none of the chart's RestDefinitions declares a
 `dispatch` verb (searched `chart/templates`), so `CorrelationTokenMissing` and
 `DispatchedButNotObserved` cannot be written for its kinds. They are listed for completeness.
@@ -371,7 +429,9 @@ behaviour.
   async create or update is in flight. Measured: 1 reading, a `TeamProject` 2 s after an edit began,
   cleared at the next sample. The source warns that two of the four code paths that set it never
   clear by themselves (a lookup whose referent never appears, for example a typo). If the message
-  names a referent, create it or correct the name in the spec. Not measured beyond that.
+  names a referent, create it or correct the name in the spec. Not measured beyond that. A `Queue` that
+  stays `Pending` while its controller logs `External resource is up to date` is the #1302 latch (fixed upstream, not expected on a released build) in
+  [A Queue created by pool name](#a-queue-created-by-pool-name-oasgen-provider508-1302-fixed-upstream).
 - **`Creating`**: the runtime's reason for a create. It does **not** mean a create is in flight: a
   healthy resource can read `Creating` until the next resync. If it stays, read `Synced`: a
   `ReconcileError` means the create is being refused, and the vendor's answer is in the controller log
@@ -395,6 +455,11 @@ behaviour.
   state at its 300 s sampling. If it persists, treat it as A9.
 
 ### Failed, but retried
+
+- **`PaginationTotalContradicted`** (1.16.0 source; `converging`, `clearsBy: undetermined`): a findby's
+  declared total equalled the first page's item count and the next page was non-empty, so the "total" is
+  a per-page count. A server that clamps the page size produces this from a correct definition, so the
+  next observe can clear it with nothing edited. If it stays, the declared total is wrong. Not measured.
 
 - **`CreateRefusedPersistently`** (classified terminal at 1.11.0, not at 1.8.3; a classification change only, see above): Azure DevOps has refused the create for an hour; the controller keeps
   re-sending it each resync (about 6 refused calls per CR per cycle, no taper, measured by a
@@ -442,6 +507,12 @@ behaviour.
 
 ### Failed, will not clear on its own
 
+- **`PaginationNotWalkable`** (1.16.0 source; not in 1.8.3 or 1.11.0; `failed`, `clearsBy: spec`):
+  a findby's `pagination` block is misdeclared (the generator's `NewPaginator` refused it, a
+  `pageNumber` block has no declared end signal, or a `response.body` declares no total path), so the
+  search is refused on every pass. It is written for declaration errors only, never for a header missing
+  from one response or an exhausted `maxPages`. The remedy is a RestDefinition change; check
+  `status.schemaWarnings` and the chart's `pagination` block for the kind. Not measured.
 - **`SpecChangeNoUpdateVerb`**, **`SpecChangeOutsideCompareScope`**: a spec edit this kind cannot
   apply (no update verb, or the field is outside the kind's `compareScope`). Nothing was sent to Azure
   DevOps. **Revert the edit**: `Ready` cleared in 7 s when measured (run d1055). Or change the kind
@@ -476,6 +547,66 @@ behaviour.
   create the object by hand and let the CR observe it. Not measured.
 - **`CorrelationTokenMissing`**, **`DispatchedButNotObserved`**: dispatch verbs only; none of this
   chart's kinds declares one.
+
+### A Queue created by pool name (oasgen-provider#508; #1302 fixed upstream)
+
+The failure below was **measured** on oasgen-provider 1.16.0 (disposable GKE cluster, 2026-12-19). The
+#1302 part is read from the `Queue` RestDefinition, the oasgen-provider 1.16.0 source and its `docs/log.md`,
+and was not measured. `Queue` is the one
+kind of this chart with a `dependentLookup`, and the lookup (`poolId`) is referenced only by the
+`create` field mapping, not by `get` or `findby`.
+
+- **Today: it fails loudly (#508), measured.** The lookup cannot send `api-version`, so its request fails.
+  Final conditions: `Ready=False`/`Creating` and `Synced=False`/`ReconcileError`, message `create failed:
+  running dependent lookups: dependent lookup "poolId" (GET /{organization}/_apis/distributedtask/pools):
+  missing query parameter: api-version`. `krateo.io/external-create-failed` was set;
+  `krateo.io/external-create-not-requested` was never set (18 of 18 samples over 5 minutes); no queue was created
+  at Azure DevOps. A control `Queue` with `spec.pool.id` for the same pool reached `Ready=True`. Read from the
+  source: `lookup_runner.go:366` builds the typed referent-missing error only when a lookup found no
+  matching item, and the create path (`restResources.go:2080`, dispatch path `:1901`) branches only on
+  that type; any other lookup error is an ordinary create error. Recognise it: `Ready=False`, a Warning
+  event, a controller ERROR line naming the lookup, and `krateo.io/external-create-failed`;
+  `krateo.io/external-create-not-requested` is not set, so nothing latches. Remedy: set `spec.pool.id`.
+- **The #1302 stall: fixed upstream, not expected here.** Source-read: it exists on 1.16.0 for a `Queue`
+  applied before its pool, but `spec.pool.name` cannot reach it there; it was fixed after 1.16.0 in
+  oasgen-provider f441413 (#1307), which is in no release yet. Reasoned: releases are cut from `main`, so
+  the release that fixes #508 is expected to carry it (exception: a maintenance release from an older
+  tag). **If you ever see it**, for example on a build with the #508 fix but not f441413: `Ready=False`
+  with reason `Pending` while the controller logs `External resource is up to date` indefinitely, for a
+  queue never created; `kubectl delete` wedges, reporting `DeletionWaitsOnCreateOutcome`; no error is
+  logged. Which annotations a latched `Queue` carries was not read from the controller's write sites and
+  is **not pinned down**. Two clearing routes, quoted verbatim from oasgen-provider 1.16.0 `docs/log.md`:
+
+  > | route | effect |
+  > |---|---|
+  > | remove `krateo.io/external-create-pending` | does **not** enter create recovery, so it cannot dispatch a second create |
+  > | remove `krateo.io/external-create-not-requested` | enters create recovery; before runtime v1.51.1 that could dispatch a second create |
+  >
+  > **Confirm the external resource does not exist before clearing either.** On POST-created kinds a second
+  > create can attempt a duplicate. Against Keystone 29.1.0 every such duplicate was refused with 409,
+  > leaving one object -- but that refusal is **Keystone's own uniqueness rule, not a guarantee from this
+  > chart, which pins no Keystone version**. Verify the object count at the vendor after clearing rather than
+  > assuming either outcome.
+
+  Confirm in Azure DevOps that no queue with that name exists in the project first. Which route to
+  prefer for a `Queue` was not measured.
+- **`spec.pool.id` avoids both**: the lookup is guarded by `customResourceFieldAbsent spec.pool.id` and
+  never runs. The usage page has the
+  [known issue](./usage.md#known-issue-a-queue-created-by-pool-name-does-not-work-today-oasgen-provider508).
+
+### A controller can miss a rollout after an `rdc.env` change
+
+Measured once (n=1) on oasgen-provider 1.16.0, disposable GKE cluster, 2026-12-19; cause not known, reported
+upstream. After adding and then removing an `rdc.env` entry, all 25 controller ConfigMaps changed each time. On
+the first change 24 of 25 controller Deployments rolled; for `CheckRequiredTemplate` the Deployment generation
+advanced but no new ReplicaSet appeared, so the controller kept the previous environment until the second change
+rolled it. The second change rolled 25 of 25. On 1.11.0 both changes rolled 25 of 25.
+
+- **Check:** after changing `rdc.env`, compare `kubectl get rs` or `kubectl rollout history` per controller
+  Deployment before and after; every one should have a new ReplicaSet.
+- **Remedy:** for any that did not roll, `kubectl rollout restart deploy/<controller>`.
+- **Arm A (#588):** a change to only a Secret name in `rdc.resources` did not restart the controller, in both
+  passes, the same as on 1.11.0.
 
 ### The `Synced` condition
 
@@ -526,6 +657,20 @@ cannot see them and no alert is derived from them.
   `UpdateBodyPruneDisabled` or `UpdateBodyNothingInspected`, and there were 0 `UpdateBodyPruned` or
   `UpdateBodyObjectEmptied` Events and 0 controller log lines naming them. The other 10 kinds were not
   seen carrying it in those samples; that is not evidence that they never write it.
+
+**New at 1.16.0 (1.16.0 source, not measured):** two more conditions off `Ready`, so A4 and A5 cannot
+see them.
+
+- **`RequestBodyAddressable`** / `SpecFieldNotSendable` (`ready-reasons.json:188`, `clearsBy: spec`,
+  `docs/log.md` issue 1213): names the top-level spec fields an update body has no destination for
+  and the number of paths inspected (field names only, never values). It is a steady state, not a fault
+  to retry.
+- **`UpdateBodyComplete`** gains `UpdateBodyFieldsUnsendable` (`ready-reasons.json:180`, `False`,
+  `clearsBy: spec`): the same defect seen from the prune report, so a resource with an unsendable field
+  no longer reads `UpdateBodyComplete=True` beside it (`docs/log.md`, 1.16.0). The three other
+  `UpdateBodyComplete` reasons above are unchanged. To list CRs with the new condition, adapt the
+  `UpdateBodyComplete` query above to `.type=="RequestBodyAddressable"` (syntax-checked only; not run).
+  Which kinds write `RequestBodyAddressable` was not recorded by the 1.16.0 live regression, so it stays unmeasured.
 
 `Observed` (`ResponseObtained` or `NoResponseBody`) and `ResolverDigestRecorded` (`DigestRecorded` or
 `DigestFieldAbsent`) are the controller's own and do not affect `Ready`. A parent that reads only
