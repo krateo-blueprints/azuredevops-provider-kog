@@ -23,6 +23,11 @@ a 1.8.3 statement was replaced or extended, both versions are given.
 The parts that differ in 1.16.0 were read from the oasgen-provider source and `docs/log.md` at tag
 1.16.0 (commit 73cee92) and are labelled "1.16.0 source": they were not run on a cluster.
 
+**Upgrade order for 1.16.0 (measured).** Chart 0.28.0 fails at install on oasgen-provider 1.11.0, so
+upgrade `oasgen-provider-crds` and `oasgen-provider` to 1.16.0 first, with chart 0.27.0 still installed,
+and only then the chart and the config chart to 0.28.0. See
+[usage](./usage.md#upgrading-oasgen-provider-to-1160).
+
 > **Runbook reviewed against the 1.11.0 runtime: source, plus a functional live regression.** The
 > alert thresholds A1 to A9 are the 1.8.3 soak values and were **not re-derived** on 1.11.0: the live
 > regression (kind cluster, Kubernetes 1.36, 2026-12-17; upgrade 1.8.3 to 1.11.0, all 25

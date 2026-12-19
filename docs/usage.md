@@ -12,7 +12,7 @@ timestamp: 2026-11-07T00:00:00Z
 ## Prerequisites
 
 - Kubernetes **>= 1.36** (required by the oasgen-provider 1.16.0 chart).
-- oasgen-provider **1.16.0**: install the `oasgen-provider-crds` chart, then `oasgen-provider`.
+- oasgen-provider **1.16.0** (chart 0.28.0 requires 1.16.0 or later): install the `oasgen-provider-crds` chart, then `oasgen-provider`.
   [examples/dev-cluster](../examples/dev-cluster/README.md) has the commands.
 - An Azure DevOps PAT in a Secret. The PAT goes in the Configuration's basic-auth `password`.
 
@@ -621,8 +621,23 @@ was still in progress. See the [log](log.md).
 
 ### Upgrading oasgen-provider to 1.16.0
 
-Upgrade in the order the harness uses: `helm upgrade` `oasgen-provider-crds` to 1.16.0, then
-`oasgen-provider` to 1.16.0. Chart 0.28.0 pins it, stacked on chart 0.27.0 (1.11.0).
+**Chart 0.28.0 needs oasgen-provider 1.16.0 or later.** Chart 0.28.0 declares `pagination` of type
+`offsetLimit` on the `PullRequest` RestDefinition, and that type exists only in the 1.16.0 CRDs
+(`offsetLimit` first appears in the oasgen-provider CRD reference at tag 1.16.0, not in 1.11.0 to
+1.15.0; static reading). Measured on a disposable GKE cluster (2026-12-19): installing chart 0.28.0
+on oasgen-provider 1.11.0 fails at install time, because the API server rejects the `PullRequest`
+RestDefinition with `spec.resource.verbsDescription[0].pagination.type: Unsupported value:
+"offsetLimit": supported values: "continuationToken", "pageNumber"`. So upgrade the CRDs first.
+Starting from chart 0.27.0 on oasgen-provider 1.11.0:
+
+1. `helm upgrade` `oasgen-provider-crds` to 1.16.0.
+2. `helm upgrade` `oasgen-provider` to 1.16.0, with chart 0.27.0 still installed.
+3. Only then `helm upgrade` the chart and the config chart to 0.28.0.
+
+The wrong order fails loudly at install, with the error above. Nothing half-applied is known, but that
+was not measured.
+
+<!-- TODO(0.28.0 release): live regression 1.11.0 -> 1.16.0 measured that chart 0.27.0 keeps working on oasgen-provider 1.16.0 between the two steps -->
 
 <!-- TODO(0.28.0 release): release date, filled in when the tag is cut -->
 

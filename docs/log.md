@@ -86,6 +86,7 @@ Curated history; release notes live in GitHub Releases.
   `endsOnEmptyPage`, `maxPages` 100), silencing `FindByPaginationNotDeclared`. Static render with the 1.16.0
   `oasgen-render` image: 65 warnings without the block (the warning fires on `PullRequest` only), 64 with it.
 - Known issue added to usage: `Queue` created by pool name fails today (oasgen-provider#508); the related #1302 stall is fixed upstream after 1.16.0 (f441413, oasgen-provider#1307) and not expected to coexist with #508 in a release (static reading and reasoning, not measured).
+- Measured (disposable GKE cluster, 2026-12-19): chart 0.28.0 on oasgen-provider 1.11.0 fails at install, the API server rejecting `PullRequest` `pagination.type` `offsetLimit` (supported: `continuationToken`, `pageNumber`). Order: `oasgen-provider-crds` then `oasgen-provider` to 1.16.0 on chart 0.27.0, then chart and config chart to 0.28.0.
 - <!-- TODO(0.28.0 release): release date -->
 - <!-- TODO(0.28.0 release): live regression 1.11.0 -> 1.16.0 results, filled in before this PR leaves draft -->
 - <!-- TODO(0.28.0 release): create-only fields (#91) and rename documentation, pending live measurements -->
