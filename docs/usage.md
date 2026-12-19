@@ -740,6 +740,52 @@ After changing `rdc.env`, check that every controller Deployment rolled, for exa
 `kubectl get rs` or `kubectl rollout history` before and after. For any that did not, run
 `kubectl rollout restart deploy/<controller>`.
 
+### Known issue: deleting an Environment before its checks leaves the check resources stuck (measured)
+
+**What happens (measured 2026-12-19, oasgen-provider 1.16.0, chart 0.28.1):**
+
+- If an `Environment` is deleted in Azure DevOps before its checks, Azure DevOps answers every later read or
+  delete of those checks with **403** (`AccessDeniedException`, "User does not have required permissions to
+  view assignment on the resource") instead of 404.
+- The check configurations themselves are already gone: Azure DevOps removes them with the environment.
+- The controller cannot confirm the deletion. The check CR keeps its `composition.krateo.io/finalizer` and
+  shows `Ready=False`, reason `Deleting`, message `delete failed: verifying deletion via get: unexpected
+  status: 403`.
+- Measured with `CheckExclusiveLock` and `CheckApproval`, directly against the API.
+- A deleted check whose environment still exists answers 404 and deletes normally. So the 403 depends on the
+  parent environment being gone, not on the token.
+- The four check kinds of the chart are attached to an environment this way: `CheckApproval`,
+  `CheckExclusiveLock`, `CheckTask`, `CheckRequiredTemplate`.
+- Kubernetes does not order deletes. Deleting the `Environment` CR and its check CRs together, for example
+  with `kubectl delete -f` on one file or by deleting a namespace, can hit this.
+
+**Avoid it.** Delete the check CRs first and wait until they are gone, then delete the `Environment` CR:
+
+```sh
+kubectl delete checkapprovals.azuredevops.krateo.io <name> -n <ns>   # and the other check kinds, if used
+kubectl wait --for=delete checkapprovals.azuredevops.krateo.io/<name> -n <ns> --timeout=5m
+kubectl delete environments.azuredevops.krateo.io <env> -n <ns>
+```
+
+The plurals are `checkapprovals`, `checkexclusivelocks`, `checktasks`, `checkrequiredtemplates` and
+`environments`, all under `azuredevops.krateo.io`. Confirm them with `kubectl api-resources --api-group
+azuredevops.krateo.io`.
+
+**Recover, if a check CR is already stuck.** This is manual because a 403 alone cannot distinguish "parent
+deleted" from "permission lost", so the controller correctly refuses to treat it as gone. Remove the finalizer
+only after proving the check is gone:
+
+1. Confirm in Azure DevOps that the environment the check was attached to no longer exists. Its own GET,
+   `GET https://dev.azure.com/<org>/<project>/_apis/distributedtask/environments/<environmentId>?api-version=7.1`
+   (the api-version of the chart's `Environment` kind), must return **404**. The environment id is the check
+   CR's `spec.resource.id` (with `spec.resource.type` `environment`).
+2. Optionally confirm in the Azure DevOps UI that the environment is gone.
+3. Only then remove the finalizer:
+   `kubectl patch <kind> <name> -n <ns> --type=merge -p '{"metadata":{"finalizers":null}}'`.
+4. Do **not** do this while the environment still exists, or if its GET returns anything other than 404. A 403
+   on the environment itself means a permissions problem, not absence, and removing the finalizer then would
+   orphan a live check.
+
 ### Upgrading oasgen-provider to 1.11.0
 
 Upgrade in the order the harness uses: `helm upgrade` `oasgen-provider-crds` to 1.11.0, then
