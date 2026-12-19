@@ -11,6 +11,13 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-19 — docs: delete checks before their Environment (no release)
+
+- Added the measured known issue: deleting an `Environment` before its checks makes Azure DevOps answer 403
+  (not 404) for those checks, so their CRs stay stuck on `Deleting` with the finalizer held.
+- Documented the avoidance (delete the check CRs, wait, then the `Environment`) and the manual recovery
+  (finalizer removal only after the environment's own GET returns 404), in usage and the runbook.
+
 ## 2026-12-19 — docs: `rdc.env` rollout re-measured (no release)
 
 - The known issue "a controller can miss a rollout after an `rdc.env` change" was re-measured on
