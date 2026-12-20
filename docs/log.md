@@ -15,8 +15,8 @@ Curated history; release notes live in GitHub Releases.
 
 - Added the measured known issue: every `TeamProject` update carries the unchanged `name`, which Azure DevOps
   logs as a rename to the same name (audit events, and a "renamed" email to project members). A description-only
-  PATCH sends no rename event. Cause: oasgen-provider 1.16.0 and 1.17.0 send the whole spec, with no option to
-  omit unchanged fields; a general option has been requested upstream. Renames through `spec.name` keep working.
+  PATCH sends no rename event. Cause: oasgen-provider sends the whole spec (measured on 1.16.0; 1.17.0 from source), with no option to
+  omit unchanged fields; a general option has been requested upstream. The chart keeps `name` in the update, so renames through `spec.name` are still sent (not measured).
 
 ## 2026-12-19 — oasgen-provider 1.17.0 (chart 0.29.0)
 
