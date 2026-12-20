@@ -719,9 +719,8 @@ Live regression (disposable GKE cluster, Kubernetes 1.36, 2026-12-19; upgrade 1.
 - **Create-only fields edited after creation (#91).** `TeamProject.capabilities`,
   `PullRequest.sourceRefName` and `PullRequest.targetRefName` are reported and not applied, as on 1.11.0:
   `Ready=False`, reason `SpecChangeOutsideCompareScope`, the field named in the `Ready` message, the value
-  at Azure DevOps unchanged. **`GitRepository.parentRepository` was not measured**: the fork was created
-  (Azure DevOps reports `isFork=true`), but a repository GET carries no `parentRepository` field unless it is
-  asked with `includeParent=true`, and the probe did not ask. It is to be measured next run.
+  at Azure DevOps unchanged. `GitRepository.parentRepository` was measured on 1.17.0; see
+  [Create-only fields (measured)](#create-only-fields-measured).
 - **Same-name service connection ([unstructured-runtime#191](https://github.com/krateo-platformops/unstructured-runtime/issues/191)).**
   Azure DevOps again refused a second one with HTTP 409, `DuplicateServiceConnectionException`, leaving 1.
 - **`Queue` by `spec.pool.name` (#508): measured, it fails loudly.** See the
@@ -836,6 +835,35 @@ omit unchanged fields has been requested from oasgen-provider; there is no fix y
 **Workaround.** Project members who do not want these emails can turn off the notification in their Azure
 DevOps notification settings. The audit entries cannot be avoided.
 
+### Create-only fields (measured)
+
+Some fields can be set only when the resource is created. Editing one on an existing resource does not change
+Azure DevOps. The controller reports it instead.
+
+**What happens (measured on oasgen-provider 1.17.0, chart 0.29.0, live regression 2026-12-20; the same result on
+1.11.0 and 1.16.0 for the three fields marked below):**
+
+- `Ready=False`, reason `SpecChangeOutsideCompareScope`, with the field named in the `Ready` message.
+- No Event is emitted.
+- The value at Azure DevOps is unchanged (checked with a GET after the edit).
+
+| Kind | Field | Behaviour on edit | How to change it |
+|---|---|---|---|
+| `TeamProject` | `capabilities` | Reported, not applied. Edit tested: Git to Tfvc; the project stayed Git. Same on 1.11.0, 1.16.0 and 1.17.0. | Create a new project with the new value. |
+| `GitRepository` | `parentRepository` (a fork's parent) | Reported, not applied. The repository kept its original parent. First measured on 1.17.0. | Create a new fork with the new parent. |
+| `PullRequest` | `sourceRefName` | Reported, not applied. Same on 1.11.0, 1.16.0 and 1.17.0. | Create a new pull request. |
+| `PullRequest` | `targetRefName` | Reported, not applied. Same on 1.11.0, 1.16.0 and 1.17.0. | Create a new pull request. |
+
+**Notes.**
+
+- To bring the resource back to `Ready`, revert the spec edit. Reverting the edit is expected to clear the
+  condition (not measured).
+- For `GitRepository.parentRepository`, the drift report comes from the controller's digest of the applied spec,
+  not from reading the value at Azure DevOps. Azure DevOps omits `parentRepository` from
+  `GET git/repositories/{id}` unless the call adds `includeParent=true`; the chart's `get` verb does not send it,
+  so the chart does not observe the parent. The unchanged parent was verified with a direct call that did send
+  `includeParent=true`.
+
 ### Upgrading oasgen-provider to 1.11.0
 
 Upgrade in the order the harness uses: `helm upgrade` `oasgen-provider-crds` to 1.11.0, then
@@ -884,8 +912,8 @@ Live regression (kind cluster, Kubernetes 1.36, 2026-12-17; upgrade 1.8.3 to 1.1
   `PullRequest.sourceRefName` and `PullRequest.targetRefName`, the edit is reported and not applied:
   `Ready=False`, reason `SpecChangeOutsideCompareScope`, the field named in the `Ready` message, and the
   value at Azure DevOps unchanged. The controller log named the field; no Event did.
-  **`GitRepository.parentRepository` was not measured**: the arm's probe of the vendor value failed,
-  so the result for that field is an error, not a pass.
+  `GitRepository.parentRepository` was not measured on 1.11.0 (the arm's probe of the vendor value failed); it
+  was measured on 1.17.0, see [Create-only fields (measured)](#create-only-fields-measured).
 - **Same-name service connection ([unstructured-runtime#191](https://github.com/krateo-platformops/unstructured-runtime/issues/191)).** Azure DevOps refuses a second service connection with the
   same name (HTTP 409, `DuplicateServiceConnectionException`; the listing held 1 after the second
   POST). So a duplicate create after an interrupted create cannot produce two `ServiceEndpoint`
