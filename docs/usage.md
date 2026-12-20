@@ -844,7 +844,7 @@ Azure DevOps. The controller reports it instead.
 1.11.0 and 1.16.0 for the three fields marked below):**
 
 - `Ready=False`, reason `SpecChangeOutsideCompareScope`, with the field named in the `Ready` message.
-- No Event is emitted.
+- No Event names the field (the controller log does).
 - The value at Azure DevOps is unchanged (checked with a GET after the edit).
 
 | Kind | Field | Behaviour on edit | How to change it |
