@@ -82,6 +82,9 @@ spec:
         fieldMapping: &projectId
           - inPath: projectId
             inCustomResource: status.id
+      # The update sends the whole spec, including the unchanged name, and Azure DevOps logs that as a
+      # same-name rename (audit events, and an email to members). The name stays: renames go through it.
+      # See docs/usage.md, "Known issue: a TeamProject update triggers a same-name rename notice".
       - action: update
         method: PATCH
         path: /{organization}/_apis/projects/{projectId}
