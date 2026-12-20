@@ -11,6 +11,13 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-20 — docs: TeamProject update sends a same-name rename (no release)
+
+- Added the measured known issue: every `TeamProject` update carries the unchanged `name`, which Azure DevOps
+  logs as a rename to the same name (audit events, and a "renamed" email to project members). A description-only
+  PATCH sends no rename event. Cause: oasgen-provider sends the whole spec (measured on 1.16.0; 1.17.0 from source), with no option to
+  omit unchanged fields; a general option has been requested upstream. The chart keeps `name` in the update, so renames through `spec.name` are still sent (not measured).
+
 ## 2026-12-19 — oasgen-provider 1.17.0 (chart 0.29.0)
 
 - Pinned oasgen-provider 1.17.0 ([release](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.17.0)), from 1.16.0, to be released as chart 0.29.0. The `krateo.io/requires-*` floors stay `>= 1.16.0`.

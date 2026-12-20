@@ -813,6 +813,29 @@ only after proving the check is gone:
    on the environment itself means a permissions problem, not absence, and removing the finalizer then would
    orphan a live check.
 
+### Known issue: a TeamProject update triggers a same-name rename notice (measured)
+
+**What happens (measured 2026-12-20 against Azure DevOps with the chart on oasgen-provider 1.16.0, and with direct API calls; 1.17.0 from its source):**
+
+- Every `TeamProject` update the provider sends also carries the project's unchanged `name` in the PATCH body
+  (from the oasgen-provider source; measured with `spec.description` edits).
+- Azure DevOps treats a PATCH body that contains `name` as a rename, even to the same name. The audit log
+  records `Project.UpdateRenameQueued` and `Project.UpdateRenameCompleted` ("Rename for project X to X was
+  successful"), and project members receive a "project has been renamed" email.
+- Control: a PATCH with only `description` sends no rename event.
+- The project itself is unchanged: the name stays the same and the update succeeds. Only the audit entries and
+  the notification are unwanted.
+- The chart still sends `spec.name` on update, so a rename through `spec.name` is still requested. A real rename
+  through the provider was not measured.
+
+**Cause.** oasgen-provider (1.16.0 and 1.17.0) builds the update body from the whole spec, filtered only by
+the update operation's request schema, and has no option to omit fields that did not change. Removing `name`
+from the update schema would stop renames through `spec.name`, so the chart keeps it. A general option to
+omit unchanged fields has been requested from oasgen-provider; there is no fix yet.
+
+**Workaround.** Project members who do not want these emails can turn off the notification in their Azure
+DevOps notification settings. The audit entries cannot be avoided.
+
 ### Upgrading oasgen-provider to 1.11.0
 
 Upgrade in the order the harness uses: `helm upgrade` `oasgen-provider-crds` to 1.11.0, then
