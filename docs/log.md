@@ -11,6 +11,15 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-20 — docs: create-only fields, measured on 1.17.0 (no release)
+
+- Added "Create-only fields (measured)" to the usage guide, closing #91. Editing `TeamProject.capabilities`,
+  `GitRepository.parentRepository`, `PullRequest.sourceRefName` or `PullRequest.targetRefName` after creation is
+  reported (`Ready=False`, `SpecChangeOutsideCompareScope`, field named in the message, no Event naming it) and not applied;
+  the Azure DevOps value is unchanged (oasgen-provider 1.17.0, chart 0.29.0; the other three also on 1.11.0 and
+  1.16.0). `parentRepository` is new on 1.17.0: the drift report comes from the controller's applied-spec digest,
+  because the chart's `get` verb does not send `includeParent`. To change one of these fields, create a new resource.
+
 ## 2026-12-20 — docs: TeamProject update sends a same-name rename (no release)
 
 - Added the measured known issue: every `TeamProject` update carries the unchanged `name`, which Azure DevOps
