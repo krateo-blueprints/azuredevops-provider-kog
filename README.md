@@ -5,8 +5,9 @@
 A Krateo **KOG** provider, built on
 [`oasgen-provider`](https://github.com/krateo-platformops/oasgen-provider) **1.17.0**. It exposes
 Azure DevOps REST resources (projects, Git repositories, pipelines, permissions, service
-connections, variable groups, artifact feeds, teams, groups and users) as Kubernetes kinds under
-`azuredevops.krateo.io`. The chart ships RestDefinitions plus trimmed OpenAPI documents only: no
+connections, environments, artifact feeds, groups and memberships) as Kubernetes kinds under
+`azuredevops.krateo.io`. It works with Azure DevOps Services (the cloud service) only, not with
+self-hosted Azure DevOps Server. The chart ships RestDefinitions plus trimmed OpenAPI documents only: no
 image, no plugin, no proxy.
 
 It replaces the unmigrated classic azuredevops-provider (hand-written controllers) and the legacy

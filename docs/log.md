@@ -11,6 +11,12 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-21 — docs: scope and install version (no release)
+
+- State the scope: Azure DevOps Services only; self-hosted Azure DevOps Server is not supported.
+- The usage guide's install commands named chart 0.22.0; they now name 0.29.0.
+- The README listed variable groups, teams and users, which are not kinds of this chart.
+
 ## 2026-12-21 — docs: bring index and llms.txt up to the 1.17.0 pin (no release)
 
 - The index description named oasgen-provider 0.56.0, and the `llms.txt` lines for the usage guide and the runbook
