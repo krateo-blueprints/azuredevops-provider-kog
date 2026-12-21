@@ -11,6 +11,13 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-21 — docs: bring index and llms.txt up to the 1.17.0 pin (no release)
+
+- The index description named oasgen-provider 0.56.0, and the `llms.txt` lines for the usage guide and the runbook
+  still described old versions. They now state the current pin (oasgen-provider 1.17.0, floor `>= 1.16.0`, chart 0.29.0).
+  The `llms.txt` runbook line says which versions its thresholds were measured on (1.8.3 soak, carried unchanged).
+  No other page changed.
+
 ## 2026-12-20 — docs: create-only fields, measured on 1.17.0 (no release)
 
 - Added "Create-only fields (measured)" to the usage guide, closing #91. Editing `TeamProject.capabilities`,
