@@ -31,8 +31,12 @@ Curated history; release notes live in GitHub Releases.
 - Not fixed in 1.20.0: the `TeamProject` same-name rename notice (oasgen-provider#1314). The known issue stays.
 - Runbook checked against the 1.19.0...1.20.0 diff (source-read): no reason or message it quotes is in the diff.
 - Added "Upgrading oasgen-provider to 1.20.0" to usage.
-
-REGRESSION-RESULT-PLACEHOLDER
+- Measured, chart 0.31.0 upgraded from oasgen-provider 1.19.0 to 1.20.0 against a real Azure DevOps organization (kind, Kubernetes 1.36): 195
+  checks in 12 suites, 0 failed. All 25 controllers run the 1.20.0 build with 0 container restarts, a `GitRepository` created on 1.19.0 kept its
+  Azure DevOps id, and 0 status writes were refused. An `rdc.env` change rolled 25 of 25 controllers, twice. A `Run` on a hosted agent and an
+  agentless one each completed with one run. The documented delete order of checks and `Environment` left nothing behind; the wrong
+  order still leaves the check CRs stuck, as on 1.16.0.
+- Not tested by that run: a controller losing the race on its first status write (it did not occur in 5 attempts).
 
 ## 2026-12-22 — `preflight-refs` uses the shared check
 
