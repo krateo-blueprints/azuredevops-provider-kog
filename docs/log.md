@@ -11,6 +11,12 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-22 — docs: the 1.18.0 audit-message fix, measured (no release)
+
+- A probe on 1.17.0 and then 1.18.0 confirmed the one behaviour change of 1.18.0: after a write that fails at the network
+  level, the audit record no longer contains the request path and query. The usage guide said this was source-read only.
+- Corrected the usage guide: it said that the URL's userinfo was also in those records. That was not measured, and is removed.
+
 ## 2026-12-22 — oasgen-provider 1.18.0 (chart 0.30.0)
 
 - Pinned oasgen-provider 1.18.0 ([release](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.18.0)), from 1.17.0, to be released as chart 0.30.0. The `krateo.io/requires-*` floors stay `>= 1.16.0`.
