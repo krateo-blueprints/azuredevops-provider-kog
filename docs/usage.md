@@ -643,7 +643,7 @@ The floor stays `>= 1.16.0`: the chart still works on 1.16.0.
 
 What 1.18.0 changes at runtime (source-read, from the 1.17.0...1.18.0 compare and its `docs/log.md`): one behaviour.
 When a write the rest-dynamic-controller sends fails at the network level (no HTTP status), the `Message` of
-its audit record no longer contains the full request URL (path, query and any userinfo). Before, it did. The upstream
+its audit record no longer contains the request URL's path and query. Before, it did. The upstream
 log says every release from 0.41.0 through 1.17.0 writes those records, so a cluster on 1.17.0 or older that keeps
 audit records may hold request URLs in the messages of failed network-level writes. Upgrading stops new records from
 carrying them; it does not clean records already written. Upstream's way to find the affected records without
@@ -661,8 +661,11 @@ RestDefinitions are the same as chart 0.30.0's; Azure DevOps was the real servic
   `Ready` with the same Azure DevOps id.
 - 12 of 12 live suites ran on 1.18.0: 194 checks passed, 0 failed.
 - Adding and then removing an `rdc.env` entry rolled 25 of 25 controllers both times.
-- The audit-message change was not exercised: the regression did not provoke a failed network-level write or read
-  audit records. That change is source-read only.
+- The audit-message change was not exercised by the regression. A separate probe measured it (local kind cluster,
+  2026-12-22, a minimal RestDefinition of its own, audit records exported to a collector): with a host name that does not
+  resolve and with a refused connection, the record on 1.17.0 contained the full path and query, and the record on
+  1.18.0 contained only the cause (`external write failed: Post: dial tcp ...: connect: connection refused`). On both
+  versions a successful write was recorded first, so the audit export was working.
 
 ### Upgrading oasgen-provider to 1.17.0
 
