@@ -1,7 +1,7 @@
 ---
 type: Usage
 title: azuredevops-provider-kog — usage
-description: How to install azuredevops-provider-kog on a cluster running oasgen-provider 1.17.0, provide the Azure DevOps PAT, know what the controller logs unredacted, and migrate from the unmigrated classic provider or legacy KOG chart.
+description: How to install azuredevops-provider-kog on a cluster running oasgen-provider 1.18.0, provide the Azure DevOps PAT, know what the controller logs unredacted, and migrate from the unmigrated classic provider or legacy KOG chart.
 resource: oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog
 tags: [krateo, kog, usage, install, migration]
 timestamp: 2026-11-07T00:00:00Z
@@ -11,8 +11,8 @@ timestamp: 2026-11-07T00:00:00Z
 
 ## Prerequisites
 
-- Kubernetes **>= 1.36** (required by the oasgen-provider 1.17.0 chart).
-- oasgen-provider **1.17.0** (chart 0.29.0 pins 1.17.0 and still works on 1.16.0; the floor stays 1.16.0): install the `oasgen-provider-crds` chart, then `oasgen-provider`.
+- Kubernetes **>= 1.36** (required by the oasgen-provider 1.18.0 chart).
+- oasgen-provider **1.18.0** (chart 0.30.0 pins 1.18.0 and still works on 1.16.0; the floor stays 1.16.0): install the `oasgen-provider-crds` chart, then `oasgen-provider`.
   [examples/dev-cluster](../examples/dev-cluster/README.md) has the commands.
 - An organization on Azure DevOps Services, the cloud service (`dev.azure.com`). Self-hosted Azure DevOps Server is
   not supported.
@@ -22,7 +22,7 @@ timestamp: 2026-11-07T00:00:00Z
 
 ```sh
 helm install azuredevops-provider-kog oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog \
-  --version 0.29.0 --namespace krateo-system
+  --version 0.30.0 --namespace krateo-system
 ```
 
 Both charts are also in the krateo-blueprints helm index (`operators` channel), with the same bytes.
@@ -52,7 +52,7 @@ kubectl -n krateo-system create secret generic azuredevops-pat \
   --from-literal=username=kog --from-literal=token="$AZURE_DEVOPS_PAT"
 helm install azuredevops-provider-kog-config \
   oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
-  --version 0.29.0 --namespace krateo-system
+  --version 0.30.0 --namespace krateo-system
 ```
 
 Use a PAT scoped to one organization: global PATs stop working on 2026-12-01.
@@ -623,6 +623,47 @@ Measured in run runout1 (1.8.2, agentless pipelines): `state` `inProgress` with 
 `completed` with the result; `Ready` was `False`/`Creating` for about 10 s, then `True` while the run
 was still in progress. See the [log](log.md).
 
+Pipelines whose jobs need a build agent work the same way. Measured 2026-12-22 on oasgen-provider 1.18.0: a `Run` of a
+pipeline with `pool: vmImage: ubuntu-latest` reached `completed`/`succeeded` on the resource and in Azure DevOps, a
+Microsoft-hosted agent ran the job, and there was exactly one run. In a private project, Microsoft-hosted agents need a
+parallel job: without one, Azure DevOps fails the run with "No hosted parallelism has been purchased or granted".
+
+### Upgrading oasgen-provider to 1.18.0
+
+Chart 0.30.0 pins oasgen-provider 1.18.0. From chart 0.29.0 on oasgen-provider 1.17.0:
+
+1. `helm upgrade` `oasgen-provider-crds` to 1.18.0.
+2. `helm upgrade` `oasgen-provider` to 1.18.0.
+3. `helm upgrade` the chart and the config chart to 0.30.0.
+
+Nothing else. Source-read, by comparing the `oasgen-provider` and `oasgen-provider-crds` charts of 1.17.0 and 1.18.0:
+they differ only in version metadata (`Chart.yaml`: version, appVersion, image labels, source link). Chart 0.30.0
+changes no RestDefinition, so there is no chart change and no order beyond the usual CRDs chart, then provider.
+The floor stays `>= 1.16.0`: the chart still works on 1.16.0.
+
+What 1.18.0 changes at runtime (source-read, from the 1.17.0...1.18.0 compare and its `docs/log.md`): one behaviour.
+When a write the rest-dynamic-controller sends fails at the network level (no HTTP status), the `Message` of
+its audit record no longer contains the full request URL (path, query and any userinfo). Before, it did. The upstream
+log says every release from 0.41.0 through 1.17.0 writes those records, so a cluster on 1.17.0 or older that keeps
+audit records may hold request URLs in the messages of failed network-level writes. Upgrading stops new records from
+carrying them; it does not clean records already written. Upstream's way to find the affected records without
+reading message text: `action = rest.write`, a failure outcome and `status_code = 0`. This chart does not enable or
+configure audit output, so whether such records exist on a given cluster depends on that cluster's audit setup.
+Nothing in this chart's documentation quotes an audit message.
+
+The TeamProject same-name rename notice (oasgen-provider#1314) is not fixed in 1.18.0; the
+[known issue](#known-issue-a-teamproject-update-triggers-a-same-name-rename-notice-measured) stays.
+
+Measured (local kind cluster, Kubernetes 1.36, 2026-12-22; upgrade 1.17.0 to 1.18.0 on chart 0.29.0, whose
+RestDefinitions are the same as chart 0.30.0's; Azure DevOps was the real service):
+
+- All 25 RestDefinitions were regenerated with the 1.18.0 build stamp. A `GitRepository` created on 1.17.0 stayed
+  `Ready` with the same Azure DevOps id.
+- 12 of 12 live suites ran on 1.18.0: 194 checks passed, 0 failed.
+- Adding and then removing an `rdc.env` entry rolled 25 of 25 controllers both times.
+- The audit-message change was not exercised: the regression did not provoke a failed network-level write or read
+  audit records. That change is source-read only.
+
 ### Upgrading oasgen-provider to 1.17.0
 
 Chart 0.29.0 pins oasgen-provider 1.17.0. From chart 0.28.x on oasgen-provider 1.16.0:
@@ -700,7 +741,7 @@ RestDefinitions render, 0 errors, 64 warnings):
   (oasgen-provider#508, measured on 1.16.0 and not re-measured on 1.17.0, upstream issue still open; the related
   #1302 stall is fixed in 1.17.0).
 - **A known issue to read before changing the controllers' environment:**
-  [a controller can miss a rollout after an `rdc.env` change](#known-issue-a-controller-can-miss-a-rollout-after-an-rdcenv-change-measured-1-in-8-changes).
+  [a controller can miss a rollout after an `rdc.env` change](#known-issue-a-controller-can-miss-a-rollout-after-an-rdcenv-change-measured-1-in-22-changes-on-1160).
 
 Live regression (disposable GKE cluster, Kubernetes 1.36, 2026-12-19; upgrade 1.11.0 to 1.16.0, then chart
 0.27.0 to 0.28.0; Azure DevOps was the real service):
@@ -738,7 +779,7 @@ Live regression (disposable GKE cluster, Kubernetes 1.36, 2026-12-19; upgrade 1.
 - **Not measured:** timing baselines (A1 to A9 stay as measured on 1.8.3) and the REST-call volume of the
   now-paged `PullRequest` observe.
 
-### Known issue: a controller can miss a rollout after an `rdc.env` change (measured: 1 in 8 changes)
+### Known issue: a controller can miss a rollout after an `rdc.env` change (measured: 1 in 22 changes on 1.16.0)
 
 Observed once on oasgen-provider 1.16.0 (disposable GKE cluster, 2026-12-19); the cause is not known, and
 it is reported upstream. The `rdc.env` of the oasgen-provider chart was changed twice, adding a variable
@@ -754,6 +795,10 @@ or preemption during any repetition), oasgen-provider 1.16.0 with chart 0.28.0. 
 6), so the miss did not reproduce. Overall on 1.16.0: 1 miss in 8 changes, 25 controllers each. The cause is
 still not known. Upstream has ruled out one candidate explanation using the event record (an update pass
 that aborted between the ConfigMap write and the restart), but no other cause is confirmed.
+
+**Measured again on more versions.** A 42-hour soak on 1.16.0 (chart 0.28.1, 2026-12-19 to 2026-12-21) made 14 more
+changes with no miss: 1 miss in 22 changes on 1.16.0. On 1.17.0 (4 changes) and 1.18.0 (2 changes) there was no miss
+either, which is too few to call it fixed.
 
 Measured detail for operators: on a healthy change each controller Deployment's `metadata.generation`
 advances by 2 (the spec write, then the restart). The one miss advanced by 1 with no new ReplicaSet. So the
@@ -782,7 +827,11 @@ After changing `rdc.env`, check that every controller Deployment rolled, for exa
   `CheckExclusiveLock`, `CheckTask`, `CheckRequiredTemplate`.
 - Kubernetes does not order deletes. Deleting the `Environment` CR and its check CRs together, for example
   with `kubectl delete -f` on one file or by deleting a namespace, can hit this.
-- **oasgen-provider 1.17.0 does not change this (source, not measured on 1.17.0).** Its faster release of a
+- **Still so on oasgen-provider 1.18.0 (measured 2026-12-22, chart 0.29.0).** With the environment deleted first, all
+  four check kinds stayed in `Deleting` with the 403 message for the 5 minutes observed. With the checks deleted first,
+  all four checks and then the environment were gone within seconds, and nothing was left at Azure DevOps. The recovery
+  below removed the four stuck resources.
+- **1.17.0 does not change this either (source, not measured on 1.17.0).** Its faster release of a
   deleting object (unstructured-runtime v1.51.2) applies only when the external resource is observed absent.
   The 403 here is an error, not an observed absence. Source: unstructured-runtime v1.51.2
   `pkg/controller/worker.go`, guard `!observation.ResourceExists && meta.WasDeleted`.

@@ -1,7 +1,7 @@
 ---
 type: Runbook
 title: azuredevops-provider-kog — operator runbook and alerts
-description: What to watch and what to do when running azuredevops-provider-kog on oasgen-provider 1.8.3 (chart 0.26.0), 1.11.0 (chart 0.27.0), 1.16.0 (chart 0.28.0) or 1.17.0 (chart 0.29.0) — alert thresholds derived from a 61.8 h soak baseline measured on 1.8.3, and a step for every Ready reason the controllers can write.
+description: What to watch and what to do when running azuredevops-provider-kog on oasgen-provider 1.8.3 (chart 0.26.0), 1.11.0 (chart 0.27.0), 1.16.0 (chart 0.28.0), 1.17.0 (chart 0.29.0) or 1.18.0 (chart 0.30.0) — alert thresholds derived from a 61.8 h soak baseline measured on 1.8.3, and a step for every Ready reason the controllers can write.
 resource: oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog
 tags: [runbook, alerts, operations, ready-reasons, soak]
 timestamp: 2026-12-09T00:00:00Z
@@ -11,7 +11,7 @@ timestamp: 2026-12-09T00:00:00Z
 
 This page is for the person who runs the provider. It covers chart **0.26.0** on oasgen-provider
 **1.8.3**, chart **0.27.0** on oasgen-provider **1.11.0** and chart **0.28.0** on oasgen-provider
-**1.16.0** and chart **0.29.0** on oasgen-provider **1.17.0**: the alerts to set up, the number behind
+**1.16.0**, chart **0.29.0** on oasgen-provider **1.17.0** and chart **0.30.0** on oasgen-provider **1.18.0**: the alerts to set up, the number behind
 each threshold, and what to do for every `Ready` reason the generated controllers can write.
 
 **Which version each statement is about.** Every measured number on this page (the soak, the alert
@@ -31,6 +31,9 @@ and only then the chart and the config chart to 0.28.0. See
 **Upgrade to 1.17.0.** `oasgen-provider-crds`, then `oasgen-provider`, then chart 0.29.0; nothing else. See
 [usage](./usage.md#upgrading-oasgen-provider-to-1170).
 
+**Upgrade to 1.18.0.** `oasgen-provider-crds`, then `oasgen-provider`, then chart 0.30.0; nothing else. See
+[usage](./usage.md#upgrading-oasgen-provider-to-1180).
+
 > **Runbook reviewed against the 1.11.0 runtime: source, plus a functional live regression.** The
 > alert thresholds A1 to A9 are the 1.8.3 soak values and were **not re-derived** on 1.11.0: the live
 > regression (kind cluster, Kubernetes 1.36, 2026-12-17; upgrade 1.8.3 to 1.11.0, all 25
@@ -44,6 +47,13 @@ and only then the chart and the config chart to 0.28.0. See
 Every threshold below comes from one measurement, the 72 h soak, and says how it was derived. Where
 nothing was measured the text says "not measured" and gives only what the upstream source states.
 
+> **Checked against the 1.17.0 to 1.18.0 diff (source-read; nothing here was run).** The oasgen-provider compare
+> 1.17.0...1.18.0 has 3 commits and 7 files. The only runtime change is in the rest-dynamic-controller: the audit
+> record's message for a write that failed at the network level (no HTTP status) no longer contains the request URL.
+> No `Ready` reason, condition message, event or log line this runbook quotes is in that diff, and
+> `ready-reasons.json` is not among the changed files. Statements below are 1.16.0 or 1.17.0 statements and were not
+> re-measured on 1.18.0.
+>
 > **Checked against the 1.16.0 to 1.17.0 diff.** The oasgen-provider compare 1.16.0...1.17.0 has 21 files, none
 > defining a reason or message this runbook quotes. Checked: `go/rest-dynamic-controller/docs/ready-reasons.json`
 > (only the `_inheritedFrom.tag` line changed, v1.51.1 to v1.51.2; the reason lists are untouched),
@@ -616,7 +626,9 @@ rolled it. The second change rolled 25 of 25. On 1.11.0 both changes rolled 25 o
 Re-measured 2026-12-19 (disposable GKE cluster, spot nodes, no node change or preemption during any
 repetition; oasgen-provider 1.16.0, chart 0.28.0): the same add-then-remove change repeated 3 times, 6 changes
 in all, rolled 25 of 25 controllers every time, so the miss did not reproduce. Overall on 1.16.0: 1 miss in 8
-changes. The cause is still not known; upstream ruled out one candidate (an update pass that aborted between
+changes. A 42-hour soak on 1.16.0 (chart 0.28.1, 2026-12-19 to 2026-12-21) then made 14 more changes without a miss:
+1 miss in 22 on 1.16.0. On 1.17.0 (4 changes) and 1.18.0 (2 changes) there was no miss, too few to call it fixed.
+The cause is still not known; upstream ruled out one candidate (an update pass that aborted between
 the ConfigMap write and the restart) using the event record, and no other cause is confirmed. On a healthy
 change each controller Deployment's `metadata.generation` advances by 2 (spec write, then restart); the one
 miss advanced by 1 with no new ReplicaSet. A controller whose Deployment shows no new ReplicaSet and no
