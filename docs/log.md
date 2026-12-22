@@ -11,6 +11,12 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-22 — `preflight-refs` uses the shared check
+
+- `.github/workflows/preflight-refs.yaml` now calls the shared workflow of krateo-platformops/.github (3.13.0, pinned by commit) and
+  `hack/preflight-refs.py` is removed. The workflow keeps its name and triggers; the check row is now `preflight / preflight`. Both
+  checks were run on this repository before the change and resolve the same reference, `OASGEN_IMAGE` in `lint.yaml`.
+
 ## 2026-12-22 — oasgen-provider 1.19.0 (chart 0.31.0)
 
 - Pinned oasgen-provider 1.19.0 ([release](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.19.0)), from 1.18.0, to be released as chart 0.31.0. The `krateo.io/requires-*` floors stay `>= 1.16.0`.
