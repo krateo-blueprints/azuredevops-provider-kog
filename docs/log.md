@@ -11,6 +11,29 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-22 — oasgen-provider 1.20.0 (chart 0.32.0)
+
+- Pinned oasgen-provider 1.20.0 ([release](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.20.0)), from 1.19.0, to be released as chart 0.32.0. The `krateo.io/requires-*` floors stay `>= 1.16.0`. Chart 0.32.0 changes no RestDefinition.
+- **Check before upgrading:** an `rdc.endpointAllowlist` entry that contains `@` (`https://user:password@host`). On 1.19.0 the controller
+  refuses it at runtime and sends no writes. On 1.20.0 the `oasgen-provider` chart's values schema refuses it at install and upgrade, so helm
+  names the entry and nothing reaches the cluster. Measured: `helm template` of the published 1.20.0 chart with such an entry fails with
+  `does not match pattern '^[^@]*$'`; with bare hosts it renders. The error quotes the entry, so the credential shows in helm's output.
+  The 1.20.0 release notes list it as breaking. This chart sets no allowlist.
+- Source-read, compare 1.19.0...1.20.0 (5 commits, 24 files): (1) the values schema above (#1332); (2) generated controllers' pods
+  get the six `app.kubernetes.io/*` labels and `ogen.krateo.io/api-group`, so every generated controller rolls once on the upgrade (#1324,
+  #1326); the Deployment's `spec.selector` is not in the diff, so it is unchanged; (3) `conflictNotCreatedBody`, a new opt-in jq predicate on
+  a create verb for a `409` body (#1317, #1330), which this chart does not set; (4) a documentation fix: audit rows carry trace
+  context only when `OTEL_TRACING_ENABLED` is set (#1331).
+- Source-read: the compare changes the RestDefinition CRD (an optional `conflictNotCreatedBody` on a verb), in both the generator's
+  CRD and the `oasgen-provider-crds` chart. The order is CRDs chart, then provider, then chart 0.32.0, and it matters: a provider run
+  against the old CRD has the field pruned from any RestDefinition that sets it. Nothing in this chart sets it.
+- This chart's docs, runbook and examples select no pod or controller by label (they use `deploy/ado-<kind>-controller`): checked by grep.
+- Not fixed in 1.20.0: the `TeamProject` same-name rename notice (oasgen-provider#1314). The known issue stays.
+- Runbook checked against the 1.19.0...1.20.0 diff (source-read): no reason or message it quotes is in the diff.
+- Added "Upgrading oasgen-provider to 1.20.0" to usage.
+
+REGRESSION-RESULT-PLACEHOLDER
+
 ## 2026-12-22 — `preflight-refs` uses the shared check
 
 - `.github/workflows/preflight-refs.yaml` now calls the shared workflow of krateo-platformops/.github (3.13.0, pinned by commit) and

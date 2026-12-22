@@ -1,7 +1,7 @@
 ---
 type: Runbook
 title: azuredevops-provider-kog — operator runbook and alerts
-description: What to watch and what to do when running azuredevops-provider-kog on oasgen-provider 1.8.3 (chart 0.26.0), 1.11.0 (chart 0.27.0), 1.16.0 (chart 0.28.0), 1.17.0 (chart 0.29.0), 1.18.0 (chart 0.30.0) or 1.19.0 (chart 0.31.0) — alert thresholds derived from a 61.8 h soak baseline measured on 1.8.3, and a step for every Ready reason the controllers can write.
+description: What to watch and what to do when running azuredevops-provider-kog on oasgen-provider 1.8.3 (chart 0.26.0), 1.11.0 (chart 0.27.0), 1.16.0 (chart 0.28.0), 1.17.0 (chart 0.29.0), 1.18.0 (chart 0.30.0), 1.19.0 (chart 0.31.0) or 1.20.0 (chart 0.32.0) — alert thresholds derived from a 61.8 h soak baseline measured on 1.8.3, and a step for every Ready reason the controllers can write.
 resource: oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog
 tags: [runbook, alerts, operations, ready-reasons, soak]
 timestamp: 2026-12-09T00:00:00Z
@@ -11,7 +11,7 @@ timestamp: 2026-12-09T00:00:00Z
 
 This page is for the person who runs the provider. It covers chart **0.26.0** on oasgen-provider
 **1.8.3**, chart **0.27.0** on oasgen-provider **1.11.0** and chart **0.28.0** on oasgen-provider
-**1.16.0**, chart **0.29.0** on oasgen-provider **1.17.0** and chart **0.30.0** on oasgen-provider **1.18.0** and chart **0.31.0** on oasgen-provider **1.19.0**: the alerts to set up, the number behind
+**1.16.0**, chart **0.29.0** on oasgen-provider **1.17.0** and chart **0.30.0** on oasgen-provider **1.18.0** and chart **0.31.0** on oasgen-provider **1.19.0** and chart **0.32.0** on oasgen-provider **1.20.0**: the alerts to set up, the number behind
 each threshold, and what to do for every `Ready` reason the generated controllers can write.
 
 **Which version each statement is about.** Every measured number on this page (the soak, the alert
@@ -38,6 +38,10 @@ and only then the chart and the config chart to 0.28.0. See
 1.19.0 such an entry makes the controller refuse every write. Then `oasgen-provider-crds`, then `oasgen-provider`, then
 chart 0.31.0. See [usage](./usage.md#upgrading-oasgen-provider-to-1190).
 
+**Upgrade to 1.20.0.** `oasgen-provider-crds`, then `oasgen-provider`, then chart 0.32.0. Helm now refuses an
+`rdc.endpointAllowlist` entry that contains `@`, so fix the entry first if helm names it. Every generated controller rolls
+once, because its pods get new labels. See [usage](./usage.md#upgrading-oasgen-provider-to-1200).
+
 > **Runbook reviewed against the 1.11.0 runtime: source, plus a functional live regression.** The
 > alert thresholds A1 to A9 are the 1.8.3 soak values and were **not re-derived** on 1.11.0: the live
 > regression (kind cluster, Kubernetes 1.36, 2026-12-17; upgrade 1.8.3 to 1.11.0, all 25
@@ -51,6 +55,14 @@ chart 0.31.0. See [usage](./usage.md#upgrading-oasgen-provider-to-1190).
 Every threshold below comes from one measurement, the 72 h soak, and says how it was derived. Where
 nothing was measured the text says "not measured" and gives only what the upstream source states.
 
+> **Checked against the 1.19.0 to 1.20.0 diff (source-read; nothing here was run).** The oasgen-provider compare
+> 1.19.0...1.20.0 has 5 commits and 24 files. Runtime changes: the rest-dynamic-controller can classify a 409 answer to a create as
+> "nothing was created" with a new opt-in predicate (`conflictNotCreatedBody`; this chart does not use it), and the `Info` line it
+> logs for an unclassified 409 now names both fields. The `oasgen-provider` chart adds pod labels to generated controllers, and its
+> values schema refuses an allowlist entry with `@`. No `Ready` reason, condition message or event this runbook quotes is in that
+> diff, and `ready-reasons.json` is not among the changed files. Statements below are 1.16.0, 1.17.0, 1.18.0 or 1.19.0 statements and
+> were not re-measured on 1.20.0.
+>
 > **Checked against the 1.18.0 to 1.19.0 diff (source-read; nothing here was run).** The oasgen-provider compare
 > 1.18.0...1.19.0 has 4 commits and 7 files. The only change in its own runtime code is in the rest-dynamic-controller's host policy
 > (`hostpolicy.go`): a server address or allowlist entry with userinfo is refused, and the userinfo is redacted

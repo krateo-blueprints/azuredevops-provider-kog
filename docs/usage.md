@@ -1,7 +1,7 @@
 ---
 type: Usage
 title: azuredevops-provider-kog — usage
-description: How to install azuredevops-provider-kog on a cluster running oasgen-provider 1.19.0, provide the Azure DevOps PAT, know what the controller logs unredacted, and migrate from the unmigrated classic provider or legacy KOG chart.
+description: How to install azuredevops-provider-kog on a cluster running oasgen-provider 1.20.0, provide the Azure DevOps PAT, know what the controller logs unredacted, and migrate from the unmigrated classic provider or legacy KOG chart.
 resource: oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog
 tags: [krateo, kog, usage, install, migration]
 timestamp: 2026-11-07T00:00:00Z
@@ -11,8 +11,8 @@ timestamp: 2026-11-07T00:00:00Z
 
 ## Prerequisites
 
-- Kubernetes **>= 1.36** (required by the oasgen-provider 1.19.0 chart).
-- oasgen-provider **1.19.0** (chart 0.31.0 pins 1.19.0 and still works on 1.16.0; the floor stays 1.16.0): install the `oasgen-provider-crds` chart, then `oasgen-provider`. Before upgrading from 1.18.0, check the operator allowlist: see [Upgrading oasgen-provider to 1.19.0](#upgrading-oasgen-provider-to-1190).
+- Kubernetes **>= 1.36** (required by the oasgen-provider 1.20.0 chart).
+- oasgen-provider **1.20.0** (chart 0.32.0 pins 1.20.0 and still works on 1.16.0; the floor stays 1.16.0): install the `oasgen-provider-crds` chart, then `oasgen-provider`. Before upgrading, read [Upgrading oasgen-provider to 1.20.0](#upgrading-oasgen-provider-to-1200) (and, from 1.18.0, [to 1.19.0](#upgrading-oasgen-provider-to-1190)).
   [examples/dev-cluster](../examples/dev-cluster/README.md) has the commands.
 - An organization on Azure DevOps Services, the cloud service (`dev.azure.com`). Self-hosted Azure DevOps Server is
   not supported.
@@ -22,7 +22,7 @@ timestamp: 2026-11-07T00:00:00Z
 
 ```sh
 helm install azuredevops-provider-kog oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog \
-  --version 0.31.0 --namespace krateo-system
+  --version 0.32.0 --namespace krateo-system
 ```
 
 Both charts are also in the krateo-blueprints helm index (`operators` channel), with the same bytes.
@@ -52,7 +52,7 @@ kubectl -n krateo-system create secret generic azuredevops-pat \
   --from-literal=username=kog --from-literal=token="$AZURE_DEVOPS_PAT"
 helm install azuredevops-provider-kog-config \
   oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
-  --version 0.31.0 --namespace krateo-system
+  --version 0.32.0 --namespace krateo-system
 ```
 
 Use a PAT scoped to one organization: global PATs stop working on 2026-12-01.
@@ -627,6 +627,58 @@ Pipelines whose jobs need a build agent work the same way. Measured 2026-12-22 o
 pipeline with `pool: vmImage: ubuntu-latest` reached `completed`/`succeeded` on the resource and in Azure DevOps, a
 Microsoft-hosted agent ran the job, and there was exactly one run. In a private project, Microsoft-hosted agents need a
 parallel job: without one, Azure DevOps fails the run with "No hosted parallelism has been purchased or granted".
+
+### Upgrading oasgen-provider to 1.20.0
+
+Chart 0.32.0 pins oasgen-provider 1.20.0. From chart 0.31.0 on oasgen-provider 1.19.0.
+
+**Check first, before you upgrade.** Look in the values you give the `oasgen-provider` chart for an
+`rdc.endpointAllowlist` entry that contains `@`, such as `https://user:password@host`. On 1.19.0 the controller refuses such an
+entry at runtime and sends no writes at all. From 1.20.0 the chart's values schema (`^[^@]*$` on each entry) refuses it when
+helm installs or upgrades, so helm tells you and nothing reaches the cluster. Measured: `helm template` of the published
+1.20.0 chart with one such entry stops with `at '/rdc/endpointAllowlist/0': '...' does not match pattern '^[^@]*$'`, and the same
+chart with bare hosts renders. The message quotes the entry, so a credential in it appears in helm's output (and in a CI log that
+keeps it): treat it as disclosed, rotate it, and write the host alone. Helm validates the same schema on install and upgrade (helm
+behaviour; only `template` was run here). This chart sets no allowlist.
+
+Then, in this order:
+
+1. `helm upgrade` `oasgen-provider-crds` to 1.20.0.
+2. `helm upgrade` `oasgen-provider` to 1.20.0.
+3. `helm upgrade` the chart and the config chart to 0.32.0.
+
+**The order matters this time.** The 1.20.0 CRDs chart changes the RestDefinition CRD: it gains an optional field,
+`conflictNotCreatedBody` on a verb (source-read: 36 added lines in the CRD template of `oasgen-provider-crds`; the CRD sits in the
+chart's `templates/`, which the measured 1.20.0 chart confirms, so `helm upgrade` applies it). Run provider 1.20.0 against the old
+CRD and the API server prunes that field from any RestDefinition that sets it, silently, as documented for
+[`conflictNotCreated` below 1.6.0](#fixed-in-0230-a-feed-re-applied-while-its-name-is-reserved-completes-by-itself). This chart sets neither
+`conflictNotCreatedBody` nor anything else new, so chart 0.32.0 itself would work either way; the order protects RestDefinitions
+you write yourself.
+
+Chart 0.32.0 changes no RestDefinition. The floors stay `>= 1.16.0` (`krateo.io/requires-oasgen-provider` and
+`requires-oasgen-provider-crd`): the chart does not use the new field. `hack/render-check.py` is unchanged and runs against the
+`oasgen-render` of the 1.20.0 image.
+
+**Every generated controller rolls once.** Source-read, `helm/oasgen-provider/assets/rdc/deployment.yaml` in the 1.19.0...1.20.0
+compare: the pod template of each generated controller (25 here) now carries `app.kubernetes.io/name`, `instance`, `version`,
+`component`, `part-of` and `managed-by`, plus `ogen.krateo.io/api-group` (the API group, `azuredevops.krateo.io` here); the
+Deployment's own metadata gets the `ogen.krateo.io/api-group` label too. Before, the pods carried only the name label. A change to the pod
+template makes every Deployment create a new ReplicaSet, so all 25 controllers restart once, at the same time, when the
+`oasgen-provider` upgrade re-applies them. Upstream's comment says the Lease of oasgen-provider#771 makes that a handover rather
+than a gap; that was not tested here. The Deployment's `spec.selector.matchLabels` is not in the diff: it stays the single name label
+(it is immutable, so the upgrade could not apply otherwise), and the new labels are only a superset on the pod template. Nothing in
+this chart's docs, runbook or examples selects controllers or pods by label: they use `deploy/ado-<kind>-controller`. After
+the upgrade each controller has one more ReplicaSet in `kubectl rollout history`; the
+[missed-rollout check](#known-issue-a-controller-can-miss-a-rollout-after-an-rdcenv-change-measured-1-in-22-changes-on-1160)
+should expect it. A pod replacement during a planned rollout is not a container restart, and the runbook's A1 baseline excludes
+planned rollouts.
+
+What else 1.20.0 changes (source-read, from the compare, 5 commits and 24 files): `conflictNotCreatedBody`, a new opt-in gojq
+predicate on a create verb, evaluated against the body of a `409` answer; this chart does not use it. A documentation fix: the audit
+rows carry trace context only when `OTEL_TRACING_ENABLED` is set. This chart sets no OTEL variable.
+
+The TeamProject same-name rename notice (oasgen-provider#1314) is not fixed in 1.20.0; the
+[known issue](#known-issue-a-teamproject-update-triggers-a-same-name-rename-notice-measured) stays.
 
 ### Upgrading oasgen-provider to 1.19.0
 
