@@ -1,7 +1,7 @@
 ---
 type: Usage
 title: azuredevops-provider-kog — usage
-description: How to install azuredevops-provider-kog on a cluster running oasgen-provider 1.18.0, provide the Azure DevOps PAT, know what the controller logs unredacted, and migrate from the unmigrated classic provider or legacy KOG chart.
+description: How to install azuredevops-provider-kog on a cluster running oasgen-provider 1.19.0, provide the Azure DevOps PAT, know what the controller logs unredacted, and migrate from the unmigrated classic provider or legacy KOG chart.
 resource: oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog
 tags: [krateo, kog, usage, install, migration]
 timestamp: 2026-11-07T00:00:00Z
@@ -11,8 +11,8 @@ timestamp: 2026-11-07T00:00:00Z
 
 ## Prerequisites
 
-- Kubernetes **>= 1.36** (required by the oasgen-provider 1.18.0 chart).
-- oasgen-provider **1.18.0** (chart 0.30.0 pins 1.18.0 and still works on 1.16.0; the floor stays 1.16.0): install the `oasgen-provider-crds` chart, then `oasgen-provider`.
+- Kubernetes **>= 1.36** (required by the oasgen-provider 1.19.0 chart).
+- oasgen-provider **1.19.0** (chart 0.31.0 pins 1.19.0 and still works on 1.16.0; the floor stays 1.16.0): install the `oasgen-provider-crds` chart, then `oasgen-provider`. Before upgrading from 1.18.0, check the operator allowlist: see [Upgrading oasgen-provider to 1.19.0](#upgrading-oasgen-provider-to-1190).
   [examples/dev-cluster](../examples/dev-cluster/README.md) has the commands.
 - An organization on Azure DevOps Services, the cloud service (`dev.azure.com`). Self-hosted Azure DevOps Server is
   not supported.
@@ -22,7 +22,7 @@ timestamp: 2026-11-07T00:00:00Z
 
 ```sh
 helm install azuredevops-provider-kog oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog \
-  --version 0.30.0 --namespace krateo-system
+  --version 0.31.0 --namespace krateo-system
 ```
 
 Both charts are also in the krateo-blueprints helm index (`operators` channel), with the same bytes.
@@ -52,7 +52,7 @@ kubectl -n krateo-system create secret generic azuredevops-pat \
   --from-literal=username=kog --from-literal=token="$AZURE_DEVOPS_PAT"
 helm install azuredevops-provider-kog-config \
   oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
-  --version 0.30.0 --namespace krateo-system
+  --version 0.31.0 --namespace krateo-system
 ```
 
 Use a PAT scoped to one organization: global PATs stop working on 2026-12-01.
@@ -627,6 +627,52 @@ Pipelines whose jobs need a build agent work the same way. Measured 2026-12-22 o
 pipeline with `pool: vmImage: ubuntu-latest` reached `completed`/`succeeded` on the resource and in Azure DevOps, a
 Microsoft-hosted agent ran the job, and there was exactly one run. In a private project, Microsoft-hosted agents need a
 parallel job: without one, Azure DevOps fails the run with "No hosted parallelism has been purchased or granted".
+
+### Upgrading oasgen-provider to 1.19.0
+
+Chart 0.31.0 pins oasgen-provider 1.19.0. From chart 0.30.0 on oasgen-provider 1.18.0.
+
+**Check first, before you upgrade.** Look in the operator's endpoint allowlist (`rdc.endpointAllowlist` in the
+`oasgen-provider` values) for an entry that contains `@`, such as `https://user:password@host` or `https://TOKEN@host`.
+If there is one, remove the credential and leave the bare host. Measured, 1.18.0 against 1.19.0 on one cluster
+(2026-12-22): 1.18.0 accepted such an entry silently and the rest of the allowlist worked; 1.19.0 refuses it and then sends
+no writes at all until the entry is corrected. Upstream's release notes say the same (breaking change).
+
+Then:
+
+1. `helm upgrade` `oasgen-provider-crds` to 1.19.0.
+2. `helm upgrade` `oasgen-provider` to 1.19.0.
+3. `helm upgrade` the chart and the config chart to 0.31.0.
+
+Chart 0.31.0 changes no RestDefinition. Source-read, from the 1.18.0...1.19.0 compare (4 commits, 7 files): the compare
+touches no file of the `oasgen-provider` or `oasgen-provider-crds` charts, so there is no chart change and no order beyond
+the usual CRDs chart, then provider. The floor stays `>= 1.16.0`.
+
+**This chart is not affected.** None of its RestDefinitions carries a credential in an address. Checked by grep: the
+chart sets no `serverURL` and no allowlist, and the `servers:` entry of each of the 25 OpenAPI documents in
+`chart/assets` is one of three bare hosts (`dev.azure.com`, `feeds.dev.azure.com`, `vssps.dev.azure.com`); no
+`chart/` or `config-chart/` file contains a URL with an `@` in its authority. The Azure DevOps PAT goes in the
+authentication Secret, as before.
+
+What 1.19.0 changes at runtime (source-read, from the compare and issue oasgen-provider#1323): a credential written
+into a server address as userinfo (`https://user:password@host`) no longer reaches the audit record, the controller's
+log or the Kubernetes events of the custom resource. The address can be `spec.serverURL`, `servers[0]` of the OpenAPI
+document, or an allowlist entry. Such an entry is now rejected when the host policy is built, and the userinfo is
+replaced by `REDACTED` in whatever the policy returns. A non-numeric port in an allowlist entry is rejected too. Upstream's issue lists 0.50.0 through
+1.18.0 as affected: if such an address was ever in use on those versions, treat the credential as disclosed to whoever can
+read the logs and events, and rotate it. This upgrade does not clean what was already written.
+
+Measured (one cluster, 2026-12-22, the published 1.18.0 and 1.19.0 charts and images side by side, a minimal RestDefinition
+of its own; not this chart's RestDefinitions):
+
+- On 1.18.0 a credential in `spec.serverURL`, in the OpenAPI document's `servers[0]` or in the allowlist showed up in the audit
+  record, in the controller's log, and in the events and status of the custom resource. On 1.19.0 it showed up nowhere; the
+  messages read `https://REDACTED@host` and "carries credentials in its userinfo, which play no part in reaching a host and
+  are never sent: write the host alone and put the credential in the authentication Secret".
+- The credential was never sent to the host, on either version. Plain http was measured; https was not.
+
+The TeamProject same-name rename notice (oasgen-provider#1314) is not fixed in 1.19.0; the
+[known issue](#known-issue-a-teamproject-update-triggers-a-same-name-rename-notice-measured) stays.
 
 ### Upgrading oasgen-provider to 1.18.0
 

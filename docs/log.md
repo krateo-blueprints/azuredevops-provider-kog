@@ -11,6 +11,34 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-22 — oasgen-provider 1.19.0 (chart 0.31.0)
+
+- Pinned oasgen-provider 1.19.0 ([release](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.19.0)), from 1.18.0, to be released as chart 0.31.0. The `krateo.io/requires-*` floors stay `>= 1.16.0`.
+- **Check before upgrading:** an `rdc.endpointAllowlist` entry that contains `@` (`https://user:password@host`) was accepted
+  silently on 1.18.0. On 1.19.0 the controller refuses it and sends no writes at all until the entry is corrected. Remove the
+  credential and leave the bare host. Measured, 1.18.0 and 1.19.0 side by side on one cluster; the 1.19.0 release notes list it as breaking.
+- Source-read, compare 1.18.0...1.19.0 (4 commits, 7 files): one change in oasgen-provider's own runtime code, in the host
+  policy of the rest-dynamic-controller (#1323, fixed in #1325). A credential in a server address's userinfo reached the audit record, the
+  controller log and the Kubernetes events; upstream lists 0.50.0 through 1.18.0 as affected. Now userinfo in an allowlist
+  entry is rejected, a non-numeric port is rejected, and the userinfo of what the policy returns is replaced by `REDACTED`.
+  The controller is also built with a newer audit library (v0.13.0 to v0.22.0; its commit list names records and reasons for
+  other components, its code was not read). The rest is a CI pin and upstream documentation.
+- Source-read: the compare touches no file of the `oasgen-provider` or `oasgen-provider-crds` charts. No chart change and no
+  special order: CRDs chart, then provider, then chart 0.31.0.
+- Measured, one cluster, 2026-12-22, published 1.18.0 and 1.19.0 charts and images side by side: a credential in `spec.serverURL`,
+  in the OpenAPI document's `servers[0]` or in the allowlist showed up in the audit record, the controller log and the events and
+  status of the custom resource on 1.18.0, and nowhere on 1.19.0 (`https://REDACTED@host`). The credential was never sent to
+  the host on either version (plain http measured, https not).
+- This chart is not affected: its RestDefinitions carry no credential in any address. Checked by grep: no `serverURL`, no
+  allowlist, the `servers:` of each of the 25 OpenAPI documents is a bare host, no `@` in any URL under `chart/` or `config-chart/`.
+- Not fixed in 1.19.0: the `TeamProject` same-name rename notice (oasgen-provider#1314). The known issue stays.
+- Runbook checked against the 1.18.0...1.19.0 diff (source-read): no reason or message it quotes is in the diff.
+- Added "Upgrading oasgen-provider to 1.19.0" to usage.
+- Regression of chart 0.30.0 with an upgrade from 1.18.0 to 1.19.0, live against Azure DevOps: all 25 controllers run the 1.19.0
+  build. 191 of 194 checks passed at first. The 3 failures were races in the tests, not in the product: the controller corrected
+  a permission drift within about a second, before the test had looked; and Azure DevOps gave no id yet for a project created a
+  moment earlier, twice counted. Both tests were corrected and repeated on the same cluster and version: 34 of 34 passed.
+
 ## 2026-12-22 — docs: the 1.18.0 audit-message fix, measured (no release)
 
 - A probe on 1.17.0 and then 1.18.0 confirmed the one behaviour change of 1.18.0: after a write that fails at the network
