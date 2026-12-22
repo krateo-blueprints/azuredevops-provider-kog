@@ -17,11 +17,12 @@ Curated history; release notes live in GitHub Releases.
 - **Check before upgrading:** an `rdc.endpointAllowlist` entry that contains `@` (`https://user:password@host`) was accepted
   silently on 1.18.0. On 1.19.0 the controller refuses it and sends no writes at all until the entry is corrected. Remove the
   credential and leave the bare host. Measured, 1.18.0 and 1.19.0 side by side on one cluster; the 1.19.0 release notes list it as breaking.
-- Source-read, compare 1.18.0...1.19.0 (4 commits, 7 files): one runtime change, in the host policy of the
-  rest-dynamic-controller (#1323, fixed in #1325). A credential in a server address's userinfo reached the audit record, the
+- Source-read, compare 1.18.0...1.19.0 (4 commits, 7 files): one change in oasgen-provider's own runtime code, in the host
+  policy of the rest-dynamic-controller (#1323, fixed in #1325). A credential in a server address's userinfo reached the audit record, the
   controller log and the Kubernetes events; upstream lists 0.50.0 through 1.18.0 as affected. Now userinfo in an allowlist
   entry is rejected, a non-numeric port is rejected, and the userinfo of what the policy returns is replaced by `REDACTED`.
-  The other changes are an audit dependency bump (v0.13.0 to v0.22.0), a CI pin and upstream documentation.
+  The controller is also built with a newer audit library (v0.13.0 to v0.22.0; its commit list names records and reasons for
+  other components, its code was not read). The rest is a CI pin and upstream documentation.
 - Source-read: the compare touches no file of the `oasgen-provider` or `oasgen-provider-crds` charts. No chart change and no
   special order: CRDs chart, then provider, then chart 0.31.0.
 - Measured, one cluster, 2026-12-22, published 1.18.0 and 1.19.0 charts and images side by side: a credential in `spec.serverURL`,
@@ -33,7 +34,10 @@ Curated history; release notes live in GitHub Releases.
 - Not fixed in 1.19.0: the `TeamProject` same-name rename notice (oasgen-provider#1314). The known issue stays.
 - Runbook checked against the 1.18.0...1.19.0 diff (source-read): no reason or message it quotes is in the diff.
 - Added "Upgrading oasgen-provider to 1.19.0" to usage.
-- Regression of chart 0.30.0 with an upgrade from 1.18.0 to 1.19.0: all 25 RestDefinitions regenerated on 1.19.0 and the live suites passed with 0 failed.
+- Regression of chart 0.30.0 with an upgrade from 1.18.0 to 1.19.0, live against Azure DevOps: all 25 controllers run the 1.19.0
+  build. 191 of 194 checks passed at first. The 3 failures were races in the tests, not in the product: the controller corrected
+  a permission drift within about a second, before the test had looked; and Azure DevOps gave no id yet for a project created a
+  moment earlier, twice counted. Both tests were corrected and repeated on the same cluster and version: 34 of 34 passed.
 
 ## 2026-12-22 — docs: the 1.18.0 audit-message fix, measured (no release)
 

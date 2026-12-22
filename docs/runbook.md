@@ -52,9 +52,9 @@ Every threshold below comes from one measurement, the 72 h soak, and says how it
 nothing was measured the text says "not measured" and gives only what the upstream source states.
 
 > **Checked against the 1.18.0 to 1.19.0 diff (source-read; nothing here was run).** The oasgen-provider compare
-> 1.18.0...1.19.0 has 4 commits and 7 files. The only runtime change is in the rest-dynamic-controller's host policy
+> 1.18.0...1.19.0 has 4 commits and 7 files. The only change in its own runtime code is in the rest-dynamic-controller's host policy
 > (`hostpolicy.go`): a server address or allowlist entry with userinfo is refused, and the userinfo is redacted
-> in what the policy returns. The other files are a dependency bump, CI and upstream documentation. No `Ready` reason,
+> in what the policy returns. The other files are a newer audit library (not read), CI and upstream documentation. No `Ready` reason,
 > condition message, event or log line this runbook quotes is in that diff, and `ready-reasons.json` is not among the
 > changed files. Statements below are 1.16.0, 1.17.0 or 1.18.0 statements and were not re-measured on 1.19.0.
 >
