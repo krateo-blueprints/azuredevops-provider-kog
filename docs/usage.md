@@ -638,7 +638,8 @@ entry at runtime and sends no writes at all. From 1.20.0 the chart's values sche
 helm installs or upgrades, so helm tells you and nothing reaches the cluster. Measured: `helm template` of the published
 1.20.0 chart with one such entry stops with `at '/rdc/endpointAllowlist/0': '...' does not match pattern '^[^@]*$'`, and the same
 chart with bare hosts renders. The message quotes the entry, so a credential in it appears in helm's output (and in a CI log that
-keeps it): treat it as disclosed, rotate it, and write the host alone. Helm validates the same schema on install and upgrade (helm
+keeps it): treat it as disclosed, rotate it, and write the host alone. This is a known issue in 1.20.0,
+[oasgen-provider#1336](https://github.com/krateo-platformops/oasgen-provider/issues/1336). Helm validates the same schema on install and upgrade (helm
 behaviour; only `template` was run here). This chart sets no allowlist.
 
 Then, in this order:

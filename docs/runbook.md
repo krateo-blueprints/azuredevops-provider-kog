@@ -39,7 +39,8 @@ and only then the chart and the config chart to 0.28.0. See
 chart 0.31.0. See [usage](./usage.md#upgrading-oasgen-provider-to-1190).
 
 **Upgrade to 1.20.0.** `oasgen-provider-crds`, then `oasgen-provider`, then chart 0.32.0. Helm now refuses an
-`rdc.endpointAllowlist` entry that contains `@`, so fix the entry first if helm names it. Every generated controller rolls
+`rdc.endpointAllowlist` entry that contains `@`, so fix the entry first if helm names it, and rotate the credential: helm's
+message shows it in clear ([oasgen-provider#1336](https://github.com/krateo-platformops/oasgen-provider/issues/1336)). Every generated controller rolls
 once, because its pods get new labels. See [usage](./usage.md#upgrading-oasgen-provider-to-1200).
 
 > **Runbook reviewed against the 1.11.0 runtime: source, plus a functional live regression.** The
