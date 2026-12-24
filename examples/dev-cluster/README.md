@@ -33,7 +33,7 @@ kubectl -n krateo-system rollout status deploy/oasgen-provider --timeout=180s
 ## 2. The PAT Secret
 
 ```sh
-kubectl -n krateo-system create secret generic ado-pat \
+kubectl -n krateo-system create secret generic azuredevops-pat \
   --from-literal=username=kog \
   --from-literal=token="$AZURE_DEVOPS_PAT"
 ```
