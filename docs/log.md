@@ -11,6 +11,18 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-25 — installable through Krateo, and a README in each package (chart 0.33.1)
+
+- **Up to 0.33.0, neither chart could be installed through Krateo.** Krateo adds a top-level `global` value to every
+  composition, and both `values.schema.json` set `additionalProperties: false` without declaring it, so helm refused the
+  values (`additional properties 'global' not allowed`). Plain `helm install` was not affected. Both schemas now declare
+  `global` as an object; every other unknown value is still refused.
+- Both packages now carry a `README.md`: prerequisites, install through Krateo or helm, values, removal, and what stays
+  after removal.
+- No template changes. CI renders both charts with `global` and with an unknown value, and checks each package for its
+  README. A release refuses a README that does not name the version being released.
+- Checked by render only. Installing through Krateo and removing again is not yet measured.
+
 ## 2026-12-24 — oasgen-provider 1.21.0 (chart 0.33.0)
 
 - Pinned oasgen-provider 1.21.0 ([release](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.21.0)), from 1.20.0, to be released as chart 0.33.0. The `krateo.io/requires-*` floors of both charts go from `>= 1.16.0` to `>= 1.21.0`.

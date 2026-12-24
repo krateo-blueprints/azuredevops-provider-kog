@@ -107,4 +107,24 @@ jobs:
           helm lint /tmp/chart /tmp/config-chart
           helm template ado /tmp/chart -n krateo-system > /tmp/render.yaml
           helm template cfg /tmp/config-chart -n krateo-system > /tmp/render-config.yaml
+      # Krateo adds a top-level `global` to every composition's values, so a closed schema must declare it (up to
+      # 0.33.0 neither chart could be installed through Krateo). The unknown value is the control: a schema that
+      # refused nothing would pass the first half too. Each package must carry its README.md, which .helmignore
+      # could drop; a CHART_VERSION in it would be refused at release (only Chart.yaml and values.yaml are stamped).
+      - name: Both charts accept global, refuse an unknown value, and package a README
+        run: |
+          set -euo pipefail
+          for c in chart config-chart; do
+            helm template x "/tmp/$c" -n krateo-system --set global.compositionName=ci > /dev/null
+            if out=$(helm template x "/tmp/$c" -n krateo-system --set notAValue=ci 2>&1); then
+              echo "::error::$c accepted an unknown value"; exit 1
+            fi
+            grep -q notAValue <<<"$out" || { echo "$out"; echo "::error::$c failed for another reason"; exit 1; }
+            helm package "/tmp/$c" -d "/tmp/pkg-$c" > /dev/null
+            files=$(tar -tzf "/tmp/pkg-$c"/*.tgz)
+            grep -qx '[^/]*/README.md' <<<"$files" || { echo "::error::$c package has no README.md"; exit 1; }
+            if grep -q CHART_VERSION "/tmp/$c/README.md" "$c/README.md"; then
+              echo "::error::$c/README.md carries CHART_VERSION, which the release does not stamp"; exit 1
+            fi
+          done
       - run: python3 hack/render-check.py /tmp/render.yaml chart http://localhost:8081/render /tmp/render-config.yaml

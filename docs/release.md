@@ -18,7 +18,9 @@ Marketplace installs from the helm index, not from GHCR.
 1. **`preflight`** makes the checks specific to this repository, before anything is published. It
    refuses the release if the tagged commit has no successful `lint.yaml` run (which includes
    `oas-assets-fresh` and `render-check`), if either chart does not take both `version` and
-   `appVersion` from the tag (`CHART_VERSION`), or if the oasgen-provider pin is on upstream's
+   `appVersion` from the tag (`CHART_VERSION`), if a chart's `README.md` does not name the version
+   being released (only `Chart.yaml` and `values.yaml` are stamped, so bump both READMEs in the
+   release commit), or if the oasgen-provider pin is on upstream's
    retracted list as read at release time (not only at lint time).
 2. **`release-oci`** is one call to the organisation's shared workflow, `release-oci.yaml` 2.1.0,
    pinned by commit SHA (kept current by Dependabot), with `index_channel: operators` (neither

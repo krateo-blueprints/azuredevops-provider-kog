@@ -44,7 +44,7 @@ message shows it in clear ([oasgen-provider#1336](https://github.com/krateo-plat
 once, because its pods get new labels. See [usage](./usage.md#upgrading-oasgen-provider-to-1200).
 
 **Upgrade to 1.21.0.** Wait until no `TeamProject` has an update pending. Then `oasgen-provider-crds`, then
-`oasgen-provider`, then chart 0.33.0, which needs 1.21.0 or later. To go back, install chart 0.32.0 before downgrading
+`oasgen-provider`, then chart 0.33.1, which needs 1.21.0 or later. To go back, install chart 0.32.0 before downgrading
 `oasgen-provider`. Every generated controller restarts. See [usage](./usage.md#upgrading-oasgen-provider-to-1210).
 
 > **Runbook reviewed against the 1.11.0 runtime: source, plus a functional live regression.** The
