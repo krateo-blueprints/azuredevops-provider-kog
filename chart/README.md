@@ -27,17 +27,37 @@ kubectl -n krateo-system create secret generic azuredevops-pat \
 
 This chart first, the config chart second. Use one of the two ways.
 
+`rds` lists this chart's RestDefinitions, those of its `resourceGroup`, and not other providers' in the
+namespace. Define it in your shell; the steps below use it.
+
 ```sh
 VERSION=0.33.1
+rds() {
+  kubectl get restdefinitions.ogen.krateo.io -n krateo-system \
+    -o jsonpath='{range .items[?(@.spec.resourceGroup=="azuredevops.krateo.io")]}restdefinitions.ogen.krateo.io/{.metadata.name}{"\n"}{end}'
+}
 ```
+
+If you changed `resourceGroup`, put your value in `rds` and wherever this page says `azuredevops.krateo.io`.
 
 ### With helm
 
 ```sh
 helm install azuredevops-provider-kog oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog \
   --version "$VERSION" --namespace krateo-system
-# wait until every RestDefinition is Ready
-kubectl wait restdefinitions --all -n krateo-system --for=condition=Ready --timeout=10m
+rds | wc -l
+```
+
+That must print 25, or the number of names in `kinds`. If it prints less, run it again: the wait below
+would only cover what exists. Then:
+
+```sh
+kubectl wait -n krateo-system --for=condition=Ready $(rds) --timeout=10m
+```
+
+Then the config chart:
+
+```sh
 helm install azuredevops-provider-kog-config oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
   --version "$VERSION" --namespace krateo-system
 ```
@@ -79,7 +99,20 @@ spec: {}
 YAML
 ```
 
-When `kubectl get restdefinitions -n krateo-system` shows all of them `Ready`, create the second one:
+Wait for its RestDefinitions:
+
+```sh
+rds | wc -l
+```
+
+That must print 25, or the number of names in `kinds`. If it prints less, run it again: the wait below
+would only cover what exists. Then:
+
+```sh
+kubectl wait -n krateo-system --for=condition=Ready $(rds) --timeout=10m
+```
+
+Then create the second composition:
 
 ```sh
 kubectl apply -f - <<'YAML'
@@ -165,12 +198,15 @@ RestDefinitions in `Terminating`, and the OpenAPI documents the controllers read
      kubectl delete azuredevopsproviderkogconfigs.composition.krateo.io ado-config -n krateo-system
      kubectl delete compositiondefinition azuredevops-provider-kog-config -n krateo-system
      kubectl delete azuredevopsproviderkogs.composition.krateo.io ado -n krateo-system
-     # wait until this lists none of the provider's RestDefinitions
-     kubectl get restdefinitions -n krateo-system
+     ```
+
+     Run `rds` until it prints nothing, then:
+
+     ```sh
      kubectl delete compositiondefinition azuredevops-provider-kog -n krateo-system
      ```
 
-3. Delete the Secret if nothing else uses it. Keep `oasgen-provider` until step 2 has finished.
+3. `rds` must print nothing, with helm too. Delete the Secret if nothing else uses it. Keep `oasgen-provider` until then.
 
 ## What stays after removal
 
