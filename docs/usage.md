@@ -1790,7 +1790,9 @@ in oasgen-provider#639.
   `v2:<key-id>:<hmac>` (source-read).
 - **New Secret per generated controller:** `<restdefinition>-controller-digest-key`, in the controller's namespace. The
   provider creates it and the controller may only `get` that one Secret. To create it, the provider's ClusterRole gains
-  `get` and `create` on Secrets, cluster-wide (source-read). Deleting a RestDefinition leaves its key Secret behind.
+  `create` on Secrets, cluster-wide. Reading is not new: a rule for all resources already lets the provider `get`,
+  `list` and `watch` them, Secrets included, on 1.21.0 as well (source-read). Deleting a RestDefinition leaves its key
+  Secret behind.
 - **Condition `ResolverDigestRecorded`** (source-read):
   - `DigestRecorded` (`True`): the digest is recorded and compared.
   - `AdoptedWithoutComparison` (`True`): the old digest could not be compared, so the current values were taken as the
