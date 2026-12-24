@@ -796,6 +796,16 @@ see them.
 `DigestFieldAbsent`) are the controller's own and do not affect `Ready`. A parent that reads only
 `Ready` and `Synced` does not see them. No alert is derived from them; the soak did not read them.
 
+From oasgen-provider 1.22.0 [CHECK ON RELEASE] `ResolverDigestRecorded` has two more reasons (source-read):
+
+- `AdoptedWithoutComparison` (`True`): not a fault. The current Secret values became the baseline without being sent,
+  and the reason stays after later pushes.
+- `DigestKeyUnavailable` (`False`): a changed Secret value is **not** detected. Check that the Secret named in the
+  message (`<restdefinition>-controller-digest-key`) exists and that the controller may `get` it. The reason clears by
+  itself once the key is readable.
+
+See [Secret rotation detection from oasgen-provider 1.22.0](usage.md#secret-rotation-detection-from-oasgen-provider-1220).
+
 ## What to do first, in any case
 
 1. Run the quick-triage query and read the reason of every CR it prints.

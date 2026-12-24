@@ -1281,6 +1281,8 @@ expect:
   `ResolverDigestRecorded=False` (`DigestFieldAbsent`) and rotations are not detected, but nothing
   else changes: measured, the controller issued no update at all and wrote the CR once (the
   condition). Turn regeneration back on, or re-apply the RestDefinitions, to get detection.
+- **oasgen-provider 1.22.0 changes how that detection works** [CHECK ON RELEASE]. See
+  [Secret rotation detection from oasgen-provider 1.22.0](#secret-rotation-detection-from-oasgen-provider-1220).
 - **Do not use 0.66.0: upstream retracted it** (oasgen-provider#674: a kind that declares no
   `create` verb writes an annotation about five times a second, forever). This chart is not
   affected, because all 25 kinds declare `create` (checked on the live RestDefinitions), but chart
@@ -1775,6 +1777,58 @@ RestDefinition (oasgen-provider#396), so no document is affected. This was measu
 github-provider-kog against the released binaries. An earlier version of this page said 0.63.0
 "starts enforcing" such constraints; that repeated oasgen-provider's 0.63.0 release note, corrected
 in oasgen-provider#639.
+
+### Secret rotation detection from oasgen-provider 1.22.0
+
+[CHECK ON RELEASE] This applies from chart version [CHART VERSION], on the four `ServiceEndpoint*` kinds; the other
+21 reference no Secret. Details are in oasgen-provider's
+[resolver digest page](https://github.com/krateo-platformops/oasgen-provider/blob/1.22.0/go/oasgen-provider/docs/resolver-digest.md)
+[CHECK ON RELEASE].
+
+- **The digest is keyed.** Up to 1.21.0 it follows the Secret's `resourceVersion`, so any write to the Secret, a label
+  included, sends an update. From 1.22.0 it follows the referenced value, and `status.resolvedResolversDigest` reads
+  `v2:<key-id>:<hmac>` (source-read).
+- **New Secret per generated controller:** `<restdefinition>-controller-digest-key`, in the controller's namespace. The
+  provider creates it and the controller may only `get` that one Secret. To create it, the provider's ClusterRole gains
+  `get` and `create` on Secrets, cluster-wide (source-read). Deleting a RestDefinition leaves its key Secret behind.
+- **Condition `ResolverDigestRecorded`** (source-read):
+  - `DigestRecorded` (`True`): the digest is recorded and compared.
+  - `AdoptedWithoutComparison` (`True`): the old digest could not be compared, so the current values were taken as the
+    baseline and nothing was sent. Expected once per resource after the upgrade. A later push does not clear it.
+  - `DigestKeyUnavailable` (`False`): the controller cannot read its key, so a changed value is not detected. Create and
+    update still work. Reported after a grace time of 2 minutes (`rdc.env.REST_CONTROLLER_DIGEST_KEY_GRACE` on the
+    `oasgen-provider` chart).
+  - `DigestFieldAbsent` (`False`): the CRD does not declare the status field.
+- **One change can be missed** (source-read, not measured). A Secret value changed between the old controller's last pass
+  and the new controller's first pass is adopted and **not sent**. **Do not change referenced Secrets during the
+  upgrade.** The same applies when the key Secret is lost and the controller restarts. If a value did change then, push
+  it as below once the resource is `Ready`.
+- **Deliberate push** (measured on 1.21.0 and on 1.22.0-rc3 [CHECK ON RELEASE]: exactly one write). It sends the value
+  now in the Secret and needs `patch` on the resource's `/status` subresource:
+
+  ```sh
+  kubectl patch <plural>.<group> <name> -n <namespace> --subresource=status --type=merge \
+    -p '{"status":{"resolvedResolversDigest":"v2:force"}}'
+  ```
+
+  On 1.22.0 these do **not** push: an emptied or removed field, a bare 64-hex value, and a well-formed `v2` digest under
+  another key id (source-read).
+
+#### Going back to 1.21.0
+
+Without preparation, each resource with a Secret reference gets one write (measured on 1.22.0-rc3 [CHECK ON RELEASE]),
+which overwrites whatever was changed in Azure DevOps since. oasgen-provider's
+[`hack/resolver-digest-wayback.py`](https://github.com/krateo-platformops/oasgen-provider/blob/1.22.0/hack/resolver-digest-wayback.py)
+[CHECK ON RELEASE] clears the digests first; with it there were 0 writes (measured on 1.22.0-rc3 [CHECK ON RELEASE]).
+The order matters:
+
+1. Stop the provider (scale it to 0). If it runs, it starts the controllers again.
+2. Stop the generated controllers (`kubectl scale deploy --replicas=0`; they carry the label `ogen.krateo.io/api-group`).
+3. Run the script without `--apply` (dry run), then with `--apply`. If it exits non-zero, do not continue.
+4. Install 1.21.0.
+5. Check that the provider and the controllers are running again.
+
+The key Secrets are then unused and can be deleted.
 
 ### Upgrading oasgen-provider from 0.56.0 to 0.57.0
 
