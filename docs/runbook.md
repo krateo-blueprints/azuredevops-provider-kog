@@ -1,7 +1,7 @@
 ---
 type: Runbook
 title: azuredevops-provider-kog — operator runbook and alerts
-description: What to watch and what to do when running azuredevops-provider-kog on oasgen-provider 1.8.3 (chart 0.26.0), 1.11.0 (chart 0.27.0), 1.16.0 (chart 0.28.0), 1.17.0 (chart 0.29.0), 1.18.0 (chart 0.30.0), 1.19.0 (chart 0.31.0) or 1.20.0 (chart 0.32.0) — alert thresholds derived from a 61.8 h soak baseline measured on 1.8.3, and a step for every Ready reason the controllers can write.
+description: What to watch and what to do when running azuredevops-provider-kog on oasgen-provider 1.8.3 (chart 0.26.0), 1.11.0 (chart 0.27.0), 1.16.0 (chart 0.28.0), 1.17.0 (chart 0.29.0), 1.18.0 (chart 0.30.0), 1.19.0 (chart 0.31.0), 1.20.0 (chart 0.32.0) or 1.21.0 (chart 0.33.0) — alert thresholds derived from a 61.8 h soak baseline measured on 1.8.3, and a step for every Ready reason the controllers can write.
 resource: oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog
 tags: [runbook, alerts, operations, ready-reasons, soak]
 timestamp: 2026-12-09T00:00:00Z
@@ -11,7 +11,7 @@ timestamp: 2026-12-09T00:00:00Z
 
 This page is for the person who runs the provider. It covers chart **0.26.0** on oasgen-provider
 **1.8.3**, chart **0.27.0** on oasgen-provider **1.11.0** and chart **0.28.0** on oasgen-provider
-**1.16.0**, chart **0.29.0** on oasgen-provider **1.17.0** and chart **0.30.0** on oasgen-provider **1.18.0** and chart **0.31.0** on oasgen-provider **1.19.0** and chart **0.32.0** on oasgen-provider **1.20.0**: the alerts to set up, the number behind
+**1.16.0**, chart **0.29.0** on oasgen-provider **1.17.0** and chart **0.30.0** on oasgen-provider **1.18.0** and chart **0.31.0** on oasgen-provider **1.19.0** and chart **0.32.0** on oasgen-provider **1.20.0** and chart **0.33.0** on oasgen-provider **1.21.0**: the alerts to set up, the number behind
 each threshold, and what to do for every `Ready` reason the generated controllers can write.
 
 **Which version each statement is about.** Every measured number on this page (the soak, the alert
@@ -43,6 +43,10 @@ chart 0.31.0. See [usage](./usage.md#upgrading-oasgen-provider-to-1190).
 message shows it in clear ([oasgen-provider#1336](https://github.com/krateo-platformops/oasgen-provider/issues/1336)). Every generated controller rolls
 once, because its pods get new labels. See [usage](./usage.md#upgrading-oasgen-provider-to-1200).
 
+**Upgrade to 1.21.0.** Wait until no `TeamProject` has an update pending. Then `oasgen-provider-crds`, then
+`oasgen-provider`, then chart 0.33.0, which needs 1.21.0 or later. To go back, install chart 0.32.0 before downgrading
+`oasgen-provider`. Every generated controller restarts. See [usage](./usage.md#upgrading-oasgen-provider-to-1210).
+
 > **Runbook reviewed against the 1.11.0 runtime: source, plus a functional live regression.** The
 > alert thresholds A1 to A9 are the 1.8.3 soak values and were **not re-derived** on 1.11.0: the live
 > regression (kind cluster, Kubernetes 1.36, 2026-12-17; upgrade 1.8.3 to 1.11.0, all 25
@@ -56,6 +60,14 @@ once, because its pods get new labels. See [usage](./usage.md#upgrading-oasgen-p
 Every threshold below comes from one measurement, the 72 h soak, and says how it was derived. Where
 nothing was measured the text says "not measured" and gives only what the upstream source states.
 
+> **Checked against the 1.20.0 to 1.21.0 diff (source-read; nothing here was run).** The oasgen-provider compare
+> 1.20.0...1.21.0 has 9 commits and 33 files. Runtime changes in the rest-dynamic-controller: a pending update no longer rewrites
+> `status` (so `status.id` stays; `TeamProject` is the kind here that is async), `omitUnchanged` (used by `TeamProject`
+> for `name`; it logs an `Info` line starting `omitUnchanged names a spec field` if a declaration cannot take effect), and
+> audit records, where an endpoint-policy refusal is now denied instead of failed. No `Ready` reason, condition message,
+> event or log line this runbook quotes is changed in that diff, and `ready-reasons.json` is not among the changed files.
+> Statements below are 1.16.0 to 1.20.0 statements or older and were not re-measured on 1.21.0.
+>
 > **Checked against the 1.19.0 to 1.20.0 diff (source-read; nothing here was run).** The oasgen-provider compare
 > 1.19.0...1.20.0 has 5 commits and 24 files. Runtime changes: the rest-dynamic-controller can classify a 409 answer to a create as
 > "nothing was created" with a new opt-in predicate (`conflictNotCreatedBody`; this chart does not use it), and the `Info` line it

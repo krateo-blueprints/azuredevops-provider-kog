@@ -1,7 +1,7 @@
 ---
 type: Usage
 title: azuredevops-provider-kog — usage
-description: How to install azuredevops-provider-kog on a cluster running oasgen-provider 1.20.0, provide the Azure DevOps PAT, know what the controller logs unredacted, and migrate from the unmigrated classic provider or legacy KOG chart.
+description: How to install azuredevops-provider-kog on a cluster running oasgen-provider 1.21.0, provide the Azure DevOps PAT, know what the controller logs unredacted, and migrate from the unmigrated classic provider or legacy KOG chart.
 resource: oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog
 tags: [krateo, kog, usage, install, migration]
 timestamp: 2026-11-07T00:00:00Z
@@ -11,8 +11,8 @@ timestamp: 2026-11-07T00:00:00Z
 
 ## Prerequisites
 
-- Kubernetes **>= 1.36** (required by the oasgen-provider 1.20.0 chart).
-- oasgen-provider **1.20.0** (chart 0.32.0 pins 1.20.0 and still works on 1.16.0; the floor stays 1.16.0): install the `oasgen-provider-crds` chart, then `oasgen-provider`. Before upgrading, read [Upgrading oasgen-provider to 1.20.0](#upgrading-oasgen-provider-to-1200) (and, from 1.18.0, [to 1.19.0](#upgrading-oasgen-provider-to-1190)).
+- Kubernetes **>= 1.36** (required by the oasgen-provider 1.21.0 chart).
+- oasgen-provider **1.21.0** or later. Chart 0.33.0 pins 1.21.0 and needs it: the floor is `>= 1.21.0` (chart 0.32.0 is the last one with the floor `>= 1.16.0`). Install the `oasgen-provider-crds` chart, then `oasgen-provider`, then this chart. Before upgrading, read [Upgrading oasgen-provider to 1.21.0](#upgrading-oasgen-provider-to-1210), and the sections of the versions you skip.
   [examples/dev-cluster](../examples/dev-cluster/README.md) has the commands.
 - An organization on Azure DevOps Services, the cloud service (`dev.azure.com`). Self-hosted Azure DevOps Server is
   not supported.
@@ -22,7 +22,7 @@ timestamp: 2026-11-07T00:00:00Z
 
 ```sh
 helm install azuredevops-provider-kog oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog \
-  --version 0.32.0 --namespace krateo-system
+  --version 0.33.0 --namespace krateo-system
 ```
 
 Both charts are also in the krateo-blueprints helm index (`operators` channel), with the same bytes.
@@ -52,7 +52,7 @@ kubectl -n krateo-system create secret generic azuredevops-pat \
   --from-literal=username=kog --from-literal=token="$AZURE_DEVOPS_PAT"
 helm install azuredevops-provider-kog-config \
   oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
-  --version 0.32.0 --namespace krateo-system
+  --version 0.33.0 --namespace krateo-system
 ```
 
 Use a PAT scoped to one organization: global PATs stop working on 2026-12-01.
@@ -628,6 +628,66 @@ pipeline with `pool: vmImage: ubuntu-latest` reached `completed`/`succeeded` on 
 Microsoft-hosted agent ran the job, and there was exactly one run. In a private project, Microsoft-hosted agents need a
 parallel job: without one, Azure DevOps fails the run with "No hosted parallelism has been purchased or granted".
 
+### Upgrading oasgen-provider to 1.21.0
+
+Chart 0.33.0 pins oasgen-provider 1.21.0. From chart 0.32.0 on oasgen-provider 1.20.0.
+
+**Chart 0.33.0 needs oasgen-provider 1.21.0 or later.** Its `TeamProject` update declares `omitUnchanged: [name]`, a field
+that the RestDefinition CRD has from 1.21.0. Both charts declare the floor `>= 1.21.0` (`krateo.io/requires-oasgen-provider`
+and `krateo.io/requires-oasgen-provider-crd`), which the Krateo installer's floor gate reads.
+
+**Check first, before you upgrade.**
+
+- No `TeamProject` should have an update pending (`kubectl get teamprojects.azuredevops.krateo.io -A`: wait for `Ready=True`).
+  An update that the older controller started has already lost `status.id`, and 1.21.0 does not restore it: if that
+  operation is a rename and it fails, a second project is still created
+  (measured on a stub vendor, upgrading from 1.18.0; 1.20.0 has the same update code, from its source). See
+  [Fixed in 0.33.0](#fixed-in-0330-a-failed-teamproject-rename-could-create-a-second-project).
+- If you set `rdc.image.tag` in the `oasgen-provider` values, remove it. A controller older than 1.21.0 does not act on
+  `omitUnchanged` and still has the fault above (source-read).
+
+Then, in this order:
+
+1. `helm upgrade` `oasgen-provider-crds` to 1.21.0.
+2. `helm upgrade` `oasgen-provider` to 1.21.0.
+3. `helm upgrade` the chart and the config chart to 0.33.0.
+
+**The order matters.** Source-read: the 1.21.0 CRDs chart adds `omitUnchanged` to a verb of the RestDefinition CRD. A CRD that
+does not have the field drops it without an error. What helm does when chart 0.33.0 is installed against the older CRD
+was not measured, so do not count on an error. To check that the field arrived (the RestDefinition is named
+`<release>-teamproject`); the answer must be `["name"]`:
+
+```sh
+kubectl -n krateo-system get restdefinition azuredevops-provider-kog-teamproject \
+  -o jsonpath='{.spec.resource.verbsDescription[?(@.action=="update")].omitUnchanged}'
+```
+
+**Going back to an older oasgen-provider.** First `helm upgrade` this chart and the config chart to 0.32.0, then downgrade
+`oasgen-provider` and its CRDs. An older CRD drops `omitUnchanged` from a RestDefinition that declares it, without an
+error, and upgrading the CRDs again does not bring it back (upstream release notes): the chart must be applied again.
+If chart 0.33.0 stayed installed, `helm upgrade` to 0.33.0 again may not restore the field, because Helm 3 compares the
+two chart renders, not the live object, for a custom resource (read from Helm's source, not run): upgrade to 0.32.0 and
+then to 0.33.0, and check with the command above. An older controller also has again the fault of
+[Fixed in 0.33.0](#fixed-in-0330-a-failed-teamproject-rename-could-create-a-second-project).
+
+**Every generated controller restarts.** The controller image follows the `oasgen-provider` version, so each generated
+controller's Deployment (25 here) gets a new image (upstream release notes).
+
+What else 1.21.0 changes (source-read, from the release notes and the compare): audit records name the actor, verb,
+resource and cause; a request refused by the endpoint policy is recorded as denied, with the message
+`external write denied by the endpoint policy: ...`, and no longer as failed; generated controllers get a
+`POD_SERVICE_ACCOUNT` variable; calls to snowplow carry a W3C `traceparent` header (this chart makes none).
+
+**Still open** on 1.21.0: helm prints an `rdc.endpointAllowlist` entry that it refuses, credential included
+([oasgen-provider#1336](https://github.com/krateo-platformops/oasgen-provider/issues/1336), see the
+[1.20.0 section](#upgrading-oasgen-provider-to-1200)).
+
+Measured (kind, Kubernetes 1.36, 2026-12-23; upgrade 1.20.0 to 1.21.0 with chart 0.32.0 installed; Azure DevOps was the
+real service): 195 checks in 12 suites, 0 failed; 25 of 25 RestDefinitions `Ready`; a `GitRepository` created on 1.20.0
+kept its id. Chart 0.33.0 itself was not installed in that run: `omitUnchanged: [name]` was set by patching the live
+`TeamProject` RestDefinition of chart 0.32.0 (see [TeamProject name on update](#teamproject-name-on-update)). Over four
+`TeamProject` updates, 449 samples of `status.id` had 0 missing and 0 different.
+
 ### Upgrading oasgen-provider to 1.20.0
 
 Chart 0.32.0 pins oasgen-provider 1.20.0. From chart 0.31.0 on oasgen-provider 1.19.0.
@@ -656,7 +716,7 @@ CRD and the API server prunes that field from any RestDefinition that sets it, s
 `conflictNotCreatedBody` nor anything else new, so chart 0.32.0 itself would work either way; the order protects RestDefinitions
 you write yourself.
 
-Chart 0.32.0 changes no RestDefinition. The floors stay `>= 1.16.0` (`krateo.io/requires-oasgen-provider` and
+Chart 0.32.0 changes no RestDefinition. Its floors stayed `>= 1.16.0` (`krateo.io/requires-oasgen-provider` and
 `requires-oasgen-provider-crd`): the chart does not use the new field. `hack/render-check.py` is unchanged and runs against the
 `oasgen-render` of the 1.20.0 image.
 
@@ -678,8 +738,8 @@ What else 1.20.0 changes (source-read, from the compare, 5 commits and 24 files)
 predicate on a create verb, evaluated against the body of a `409` answer; this chart does not use it. A documentation fix: the audit
 rows carry trace context only when `OTEL_TRACING_ENABLED` is set. This chart sets no OTEL variable.
 
-The TeamProject same-name rename notice (oasgen-provider#1314) is not fixed in 1.20.0; the
-[known issue](#known-issue-a-teamproject-update-triggers-a-same-name-rename-notice-measured) stays.
+The TeamProject same-name rename notice (oasgen-provider#1314) was not fixed in 1.20.0. For chart 0.33.0 see
+[TeamProject name on update](#teamproject-name-on-update).
 
 ### Upgrading oasgen-provider to 1.19.0
 
@@ -699,7 +759,7 @@ Then:
 
 Chart 0.31.0 changes no RestDefinition. Source-read, from the 1.18.0...1.19.0 compare (4 commits, 7 files): the compare
 touches no file of the `oasgen-provider` or `oasgen-provider-crds` charts, so there is no chart change and no order beyond
-the usual CRDs chart, then provider. The floor stays `>= 1.16.0`.
+the usual CRDs chart, then provider. The floor of chart 0.31.0 stayed `>= 1.16.0`.
 
 **This chart is not affected.** None of its RestDefinitions carries a credential in an address. Checked by grep: the
 chart sets no `serverURL` and no allowlist, and the `servers:` entry of each of the 25 OpenAPI documents in
@@ -724,8 +784,8 @@ of its own; not this chart's RestDefinitions):
   are never sent: write the host alone and put the credential in the authentication Secret".
 - The credential was never sent to the host, on either version. Plain http was measured; https was not.
 
-The TeamProject same-name rename notice (oasgen-provider#1314) is not fixed in 1.19.0; the
-[known issue](#known-issue-a-teamproject-update-triggers-a-same-name-rename-notice-measured) stays.
+The TeamProject same-name rename notice (oasgen-provider#1314) was not fixed in 1.19.0. For chart 0.33.0 see
+[TeamProject name on update](#teamproject-name-on-update).
 
 ### Upgrading oasgen-provider to 1.18.0
 
@@ -738,7 +798,7 @@ Chart 0.30.0 pins oasgen-provider 1.18.0. From chart 0.29.0 on oasgen-provider 1
 Nothing else. Source-read, by comparing the `oasgen-provider` and `oasgen-provider-crds` charts of 1.17.0 and 1.18.0:
 they differ only in version metadata (`Chart.yaml`: version, appVersion, image labels, source link). Chart 0.30.0
 changes no RestDefinition, so there is no chart change and no order beyond the usual CRDs chart, then provider.
-The floor stays `>= 1.16.0`: the chart still works on 1.16.0.
+The floor of chart 0.30.0 stayed `>= 1.16.0`: it works on 1.16.0.
 
 What 1.18.0 changes at runtime (source-read, from the 1.17.0...1.18.0 compare and its `docs/log.md`): one behaviour.
 When a write the rest-dynamic-controller sends fails at the network level (no HTTP status), the `Message` of
@@ -750,8 +810,8 @@ reading message text: `action = rest.write`, a failure outcome and `status_code 
 configure audit output, so whether such records exist on a given cluster depends on that cluster's audit setup.
 Nothing in this chart's documentation quotes an audit message.
 
-The TeamProject same-name rename notice (oasgen-provider#1314) is not fixed in 1.18.0; the
-[known issue](#known-issue-a-teamproject-update-triggers-a-same-name-rename-notice-measured) stays.
+The TeamProject same-name rename notice (oasgen-provider#1314) was not fixed in 1.18.0. For chart 0.33.0 see
+[TeamProject name on update](#teamproject-name-on-update).
 
 Measured (local kind cluster, Kubernetes 1.36, 2026-12-22; upgrade 1.17.0 to 1.18.0 on chart 0.29.0, whose
 RestDefinitions are the same as chart 0.30.0's; Azure DevOps was the real service):
@@ -777,7 +837,7 @@ Chart 0.29.0 pins oasgen-provider 1.17.0. From chart 0.28.x on oasgen-provider 1
 Nothing else. The oasgen-provider `helm/` directory (CRDs, values, RBAC) is unchanged between 1.16.0 and 1.17.0
 (GitHub compare API: 0 helm files; the control, 1.11.0 to 1.16.0, shows 2), and chart 0.29.0 changes no
 RestDefinition, so there is no chart change and no order beyond the usual CRDs chart, then provider. The
-floor stays `>= 1.16.0`: the chart still works on 1.16.0. The 1.16.0 section below keeps its own order for
+floor of chart 0.29.0 stayed `>= 1.16.0`: it works on 1.16.0. The 1.16.0 section below keeps its own order for
 upgrades from 1.11.0.
 
 What 1.17.0 changes at runtime, from its `docs/log.md` (source-read): a create declined for a missing
@@ -803,7 +863,7 @@ Starting from chart 0.27.0 on oasgen-provider 1.11.0:
 2. `helm upgrade` `oasgen-provider` to 1.16.0, with chart 0.27.0 still installed.
 3. Only then `helm upgrade` the chart and the config chart to 0.28.0.
 
-From chart 0.28.1 both charts declare this floor as `krateo.io/requires-oasgen-provider` and `krateo.io/requires-oasgen-provider-crd` annotations (`>= 1.16.0`), which the Krateo installer's floor gate reads.
+From chart 0.28.1 both charts declare this floor as `krateo.io/requires-oasgen-provider` and `krateo.io/requires-oasgen-provider-crd` annotations (`>= 1.16.0` up to chart 0.32.0; `>= 1.21.0` from chart 0.33.0), which the Krateo installer's floor gate reads.
 
 The wrong order fails loudly at install, with the error above. Nothing half-applied is known, but that
 was not measured.
@@ -965,28 +1025,62 @@ only after proving the check is gone:
    on the environment itself means a permissions problem, not absence, and removing the finalizer then would
    orphan a live check.
 
-### Known issue: a TeamProject update triggers a same-name rename notice (measured)
+### TeamProject name on update
 
-**What happens (measured 2026-12-20 against Azure DevOps with the chart on oasgen-provider 1.16.0, and with direct API calls; 1.17.0 from its source):**
+Azure DevOps treats a PATCH body that contains `name` as a rename, even to the same name: the audit log records
+`Project.UpdateRenameQueued` and `Project.UpdateRenameCompleted`, and project members receive a "project has been
+renamed" email (measured 2026-12-20). A PATCH with only `description` sends no rename event.
 
-- Every `TeamProject` update the provider sends also carries the project's unchanged `name` in the PATCH body
-  (from the oasgen-provider source; measured with `spec.description` edits).
-- Azure DevOps treats a PATCH body that contains `name` as a rename, even to the same name. The audit log
-  records `Project.UpdateRenameQueued` and `Project.UpdateRenameCompleted` ("Rename for project X to X was
-  successful"), and project members receive a "project has been renamed" email.
-- Control: a PATCH with only `description` sends no rename event.
-- The project itself is unchanged: the name stays the same and the update succeeds. Only the audit entries and
-  the notification are unwanted.
-- The chart still sends `spec.name` on update, so a rename through `spec.name` is still requested. A real rename
-  through the provider was not measured.
+From chart 0.33.0 the `TeamProject` update declares `omitUnchanged: [name]` (oasgen-provider 1.21.0 or later). The update
+leaves `name` out when `spec.name` is unchanged since it was last applied and the last observation found the same name at
+Azure DevOps. A rename through `spec.name` is still sent.
 
-**Cause.** oasgen-provider (1.16.0 and 1.17.0) builds the update body from the whole spec, filtered only by
-the update operation's request schema, and has no option to omit fields that did not change. Removing `name`
-from the update schema would stop renames through `spec.name`, so the chart keeps it. A general option to
-omit unchanged fields has been requested from oasgen-provider; there is no fix yet.
+Measured 2026-12-23 against Azure DevOps (oasgen-provider 1.21.0, the option set by patching the live RestDefinition of
+chart 0.32.0), on the request bodies of the controller:
 
-**Workaround.** Project members who do not want these emails can turn off the notification in their Azure
-DevOps notification settings. The audit entries cannot be avoided.
+| Edit | without the option | with the option |
+|---|---|---|
+| `spec.description` | carries `name` | no `name` |
+| `spec.name` (rename) | carries `name` | carries `name` |
+
+Not measured: that the email is no longer sent. That follows from the measurement of 2026-12-20; neither the email nor
+the audit log was looked at with the option.
+
+`name` is still sent, and the same-name notice can still occur, when the controller cannot tell that it is safe to leave
+it out (source-read):
+
+- on the first update of an adopted project that differed from the CR at adoption;
+- when the last observation did not return the same name (for example it was changed in Azure DevOps: sending it
+  restores it);
+- on a rename.
+
+The comparison is that of the last observation, so a name changed in Azure DevOps after it can be left out of one update
+and restored by a later one (source-read). Project members who do not want these emails can turn off the notification in
+their Azure DevOps notification settings.
+
+A limit of `omitUnchanged` that does not affect this chart: it has no effect on a field that `requestFieldMapping` or
+`requestTransform` renames ([oasgen-provider#1347](https://github.com/krateo-platformops/oasgen-provider/issues/1347),
+open). `TeamProject` declares neither.
+
+### Fixed in 0.33.0: a failed TeamProject rename could create a second project
+
+This matters if you use `TeamProject`, the one kind of this chart whose verbs declare `async`. The fix is in
+oasgen-provider 1.21.0, which chart 0.33.0 requires. The upstream release notes say: "Pending async updates no longer
+overwrite resource identity in status, preventing duplicate resource creation during failures"
+([oasgen-provider#506](https://github.com/krateo-platformops/oasgen-provider/issues/506), pull request #1345).
+
+Before 1.21.0, an update that Azure DevOps had accepted and not yet finished replaced the CR's status with the
+description of the operation, so `status.id` was missing while it was pending. If the operation of a **rename** then
+failed, the controller looked for the project by its new name, did not find it, and created a second project. The first
+one stayed in Azure DevOps, unmanaged.
+
+- Measured on a stub vendor with the published 1.18.0 and 1.20.0: a failed rename created a second project. A failed
+  description edit did not (1.20.0). It was not observed against the real Azure DevOps.
+- Other releases: the same update code is in the source of 0.54.0, 1.0.0 and 1.16.0; the others were not read.
+- With 1.21.0, on a stub vendor, a failed update kept `status.id` and created nothing. The change was sent again, and a
+  change that kept failing ended as `Ready=False`, reason `DriftNotConverging`. Successful updates against the real
+  Azure DevOps kept `status.id` (449 samples, 0 missing).
+- An upgrade does not undo a second project that already exists: look for it in Azure DevOps.
 
 ### Create-only fields (measured)
 

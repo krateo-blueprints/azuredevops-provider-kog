@@ -82,13 +82,15 @@ spec:
         fieldMapping: &projectId
           - inPath: projectId
             inCustomResource: status.id
-      # The update sends the whole spec, including the unchanged name, and Azure DevOps logs that as a
-      # same-name rename (audit events, and an email to members). The name stays: renames go through it.
-      # See docs/usage.md, "Known issue: a TeamProject update triggers a same-name rename notice".
+      # Azure DevOps treats a name in the PATCH body as a rename, even to the same name (audit events,
+      # and an email to members). omitUnchanged leaves name out while it is unchanged since it was last
+      # applied and the last observe found the same value at Azure DevOps; a rename through spec.name is
+      # still sent. Needs oasgen-provider >= 1.21.0. See docs/usage.md, "TeamProject name on update".
       - action: update
         method: PATCH
         path: /{organization}/_apis/projects/{projectId}
         fieldMapping: *projectId
+        omitUnchanged: [name]
         async: *asyncRequeue
         responseTransform: *operationNotProject
       # Delete is Azure DevOps's soft delete: the project moves to the organization's recycle bin
