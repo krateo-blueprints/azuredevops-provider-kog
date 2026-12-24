@@ -14,7 +14,7 @@ sources:
   - https://github.com/krateo-blueprints/azuredevops-provider-kog
 
 annotations:
-  krateo.io/requires-oasgen-provider: ">= 1.16.0"
-  krateo.io/requires-oasgen-provider-crd: ">= 1.16.0"
-  krateo.io/requires-oasgen-provider-reason: "Below 1.16.0 the API server rejects the PullRequest RestDefinition's pagination.type offsetLimit, so the install fails loudly; upgrade oasgen-provider-crds and oasgen-provider to 1.16.0 before this chart."
-  krateo.io/requires-oasgen-provider-crd-reason: "Below 1.16.0 the API server rejects the PullRequest RestDefinition's pagination.type offsetLimit, so the install fails loudly; upgrade oasgen-provider-crds and oasgen-provider to 1.16.0 before this chart."
+  krateo.io/requires-oasgen-provider: ">= 1.21.0"
+  krateo.io/requires-oasgen-provider-crd: ">= 1.21.0"
+  krateo.io/requires-oasgen-provider-reason: "Below 1.21.0 the RestDefinition CRD has no omitUnchanged, which the TeamProject update verb declares; upgrade oasgen-provider-crds and oasgen-provider to 1.21.0 before this chart."
+  krateo.io/requires-oasgen-provider-crd-reason: "Below 1.21.0 the RestDefinition CRD has no omitUnchanged, which the TeamProject update verb declares; upgrade oasgen-provider-crds and oasgen-provider to 1.21.0 before this chart."

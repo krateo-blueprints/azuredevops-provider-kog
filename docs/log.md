@@ -11,6 +11,34 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-24 — oasgen-provider 1.21.0 (chart 0.33.0)
+
+- Pinned oasgen-provider 1.21.0 ([release](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.21.0)), from 1.20.0, to be released as chart 0.33.0. The `krateo.io/requires-*` floors of both charts go from `>= 1.16.0` to `>= 1.21.0`.
+- `TeamProject`: the update declares `omitUnchanged: [name]`, so an unchanged `name` is left out of the PATCH and a rename is
+  still sent (oasgen-provider#1314). The known issue on the same-name rename notice is replaced by
+  "TeamProject name on update" in usage, with the cases where `name` is still sent. No other RestDefinition changes.
+- 1.21.0 fixes a fault that matters to `TeamProject`, the one kind here with `async`: a pending update overwrote the
+  identity in status, and a rename that then failed created a second project (oasgen-provider#506, #1345). Measured on a
+  stub vendor with the published 1.18.0 and 1.20.0; for other releases read from the source (0.54.0, 1.0.0, 1.16.0).
+- Order: `oasgen-provider-crds`, then `oasgen-provider`, then chart 0.33.0. Going back needs chart 0.32.0 first: an older CRD
+  drops `omitUnchanged` without an error, and the chart must be applied again after it.
+- Limit, not affecting this chart: `omitUnchanged` has no effect on a field renamed by `requestFieldMapping` or
+  `requestTransform` (oasgen-provider#1347, open). Still open: helm prints a refused allowlist entry (oasgen-provider#1336).
+- Source-read, compare 1.20.0...1.21.0 (9 commits, 33 files): the two changes above; audit records name actor, verb, resource and
+  cause, and an endpoint-policy refusal is recorded as denied; a `traceparent` header on calls to snowplow; a
+  `POD_SERVICE_ACCOUNT` variable on generated controllers; an upstream CI check.
+- Runbook checked against the 1.20.0...1.21.0 diff (source-read): no reason or message it quotes is changed.
+- Added "Upgrading oasgen-provider to 1.21.0" to usage.
+- Measured, 2026-12-23, chart 0.32.0 upgraded from oasgen-provider 1.20.0 to 1.21.0 against a real Azure DevOps organization
+  (kind, Kubernetes 1.36): 195 checks in 12 suites, 0 failed. 25 of 25 RestDefinitions `Ready` with the 1.21.0 build, a
+  `GitRepository` created on 1.20.0 kept its id, and 0 status writes were refused. A Secret-name change restarted no
+  controller; an `rdc.env` add and remove rolled 25 of 25 controllers both times.
+- Measured in the same run, `omitUnchanged: [name]` set by patching the live `TeamProject` RestDefinition (chart 0.33.0
+  itself was not installed): without it a description edit carries `name`, with it it does not; a rename carries it in
+  both. `status.id` in 449 samples over four async updates: 0 missing, 0 different. Not measured: that the email is no
+  longer sent.
+- Not run this time: the documented delete order of checks and `Environment`, and the `Run` on a hosted agent.
+
 ## 2026-12-22 — oasgen-provider 1.20.0 (chart 0.32.0)
 
 - Pinned oasgen-provider 1.20.0 ([release](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.20.0)), from 1.19.0, to be released as chart 0.32.0. The `krateo.io/requires-*` floors stay `>= 1.16.0`. Chart 0.32.0 changes no RestDefinition.
