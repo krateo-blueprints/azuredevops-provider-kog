@@ -22,7 +22,7 @@ timestamp: 2026-11-07T00:00:00Z
 
 ```sh
 helm install azuredevops-provider-kog oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog \
-  --version 0.34.0 --namespace krateo-system
+  --version 0.34.1 --namespace krateo-system
 ```
 
 Both charts are also in the krateo-blueprints helm index (`operators` channel), with the same bytes.
@@ -52,7 +52,7 @@ kubectl -n krateo-system create secret generic azuredevops-pat \
   --from-literal=username=kog --from-literal=token="$AZURE_DEVOPS_PAT"
 helm install azuredevops-provider-kog-config \
   oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
-  --version 0.34.0 --namespace krateo-system
+  --version 0.34.1 --namespace krateo-system
 ```
 
 Use a PAT scoped to one organization: global PATs stop working on 2026-12-01.
@@ -688,7 +688,8 @@ DevOps.
   provider creates it and the controller may only `get` that one Secret. To create it, the provider's ClusterRole gains
   `create` on Secrets, cluster-wide. Reading is not new: a rule for all resources already lets the provider `get`,
   `list` and `watch` them, Secrets included, on 1.21.0 as well (source-read). Deleting a RestDefinition leaves its key
-  Secret behind.
+  Secret behind, so removing this chart leaves one per kind; the package README says how to delete
+  [them](../chart/README.md#what-stays-after-removal) without touching another provider's.
 - **Condition `ResolverDigestRecorded`** (source-read):
   - `DigestRecorded` (`True`): the digest is recorded and compared.
   - `AdoptedWithoutComparison` (`True`): the old digest could not be compared, so the current values were taken as the
