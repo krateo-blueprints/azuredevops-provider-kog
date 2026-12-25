@@ -29,6 +29,11 @@ Curated history; release notes live in GitHub Releases.
   "What stays after removal" names was left.
 - Control: Krateo refuses 0.33.0 with `ValuesSchemaViolation`, because its schema does not allow the `global`
   key Krateo adds.
+- The README also says how to free a resource left in deletion because this chart was removed first
+  ([oasgen-provider#1378](https://github.com/krateo-platformops/oasgen-provider/issues/1378)). Measured with a real
+  repository: deleted in Azure DevOps 100 seconds after its ConfigMap was back. In that run the provider composition had
+  also been created again first, which did not help. The steps as written, without that, were measured with a resource
+  that never existed in Azure DevOps: gone after about 2 minutes.
 
 ## 2026-12-24 — oasgen-provider 1.21.0 (chart 0.33.0)
 
