@@ -211,6 +211,23 @@ RestDefinitions in `Terminating`, and the OpenAPI documents the controllers read
 
 3. `rds` must print nothing, with helm too. Delete the Secret if nothing else uses it. Keep `oasgen-provider` until then.
 
+If you removed this chart while a resource still existed, that resource stays in deletion, and its `Ready`
+message names what its controller misses. Do not remove the finalizer: the Azure DevOps object would stay.
+Give back what is missing, with the same chart version:
+
+- the Secret (under [Before you install](#before-you-install)) and the config chart (under [Install](#install);
+  through Krateo, only its `CompositionDefinition` and composition);
+- for `configmaps "<name>" not found`, that one ConfigMap. `<name>` is `<release>-<kind in lower case>`:
+
+  ```sh
+  helm template <release> oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog --version "$VERSION" \
+    --namespace krateo-system --show-only templates/configmap-<kind>.yaml | kubectl apply -f -
+  ```
+
+Do not create the provider composition again for this: it gets a new release name and cannot take over the
+kind. The controller deletes the Azure DevOps object at its next retry. Then remove the config chart, the
+ConfigMap and the Secret again.
+
 ## What stays after removal
 
 Removed: the RestDefinitions, the CRDs of the 25 kinds, their controllers, and the controllers'
