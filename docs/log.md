@@ -11,6 +11,13 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-25 — the key Secrets that stay after removal (chart 0.34.1)
+
+- With oasgen-provider 1.22.0, removing this chart leaves one Secret per kind,
+  `<release>-<kind>-controller-digest-key`: a random key, not a credential (measured: 25 after removing all 25 kinds).
+  0.34.0 did not name them. The package README now does, with a command that deletes this installation's only.
+- No template changes.
+
 ## 2026-12-25 — oasgen-provider 1.22.0 (chart 0.34.0)
 
 - Pinned oasgen-provider 1.22.0, from 1.21.0. No RestDefinition changes; the floors stay `>= 1.21.0`.

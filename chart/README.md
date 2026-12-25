@@ -36,7 +36,7 @@ This chart first, the config chart second. Use one of the two ways.
 namespace. Define it in your shell; the steps below use it.
 
 ```sh
-VERSION=0.34.0
+VERSION=0.34.1
 rds() {
   kubectl get restdefinitions.ogen.krateo.io -n krateo-system \
     -o jsonpath='{range .items[?(@.spec.resourceGroup=="azuredevops.krateo.io")]}restdefinitions.ogen.krateo.io/{.metadata.name}{"\n"}{end}'
@@ -192,6 +192,13 @@ RestDefinitions in `Terminating`, and the OpenAPI documents the controllers read
      | grep -v configurations | paste -sd, -)" -A
    ```
 
+   Then save the names of the RestDefinitions. You need them to remove their
+   [key Secrets](#what-stays-after-removal) afterwards:
+
+   ```sh
+   rds | sed 's|.*/||' > azuredevops-restdefinitions.txt
+   ```
+
 2. Remove the config chart, then this chart.
 
    - helm:
@@ -246,6 +253,9 @@ Kept:
 - The `MutatingAdmissionPolicy` and `MutatingAdmissionPolicyBinding`
   `krateo-oas-version-azuredevops-krateo-io`.
 - The controllers' Leases in the namespace, and Kubernetes events.
+- One Secret per kind, `<release>-<kind in lower case>-controller-digest-key` (oasgen-provider 1.22.0 or later). It
+  holds a random key that the controller uses to notice a changed Secret value. It is not a credential, and it is safe to
+  delete once the RestDefinition and all resources of its kind are gone.
 - Your PAT Secret.
 - Everything in Azure DevOps that you did not delete through a resource.
 
@@ -255,3 +265,16 @@ To remove the first two, when nothing else uses the `azuredevops.krateo.io` grou
 kubectl get crd -o name | grep 'configurations\.azuredevops\.krateo\.io$' | xargs kubectl delete
 kubectl delete mutatingadmissionpolicybinding,mutatingadmissionpolicy krateo-oas-version-azuredevops-krateo-io
 ```
+
+To remove this installation's key Secrets, use the list saved in step 1 of [Remove](#remove). A name whose
+RestDefinition still exists is skipped, so another installation keeps its keys. Do not delete every
+`*-controller-digest-key` Secret: other providers use the same ending.
+
+```sh
+now=$(rds) && for rd in $(cat azuredevops-restdefinitions.txt); do
+  echo "$now" | grep -q "/$rd\$" ||
+    kubectl delete secret "$rd-controller-digest-key" -n krateo-system --ignore-not-found
+done
+```
+
+Without the list, delete them one by one, by the names above.
