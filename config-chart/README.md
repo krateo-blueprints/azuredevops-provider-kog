@@ -33,6 +33,9 @@ composition with `apiVersion: composition.krateo.io/v0-33-1`. The full steps for
 are in the
 [provider chart's README](https://github.com/krateo-blueprints/azuredevops-provider-kog/blob/main/chart/README.md#install).
 
+The config composition stays `Ready=Unknown` with reason `ZeroEvidence` (and `Synced=True`): its objects are
+Configurations, which have no status for Krateo to judge, so this is its healthy state.
+
 ## Values
 
 | Value | Default | Effect |

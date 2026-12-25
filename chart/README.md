@@ -123,6 +123,9 @@ spec: {}
 YAML
 ```
 
+The config composition stays `Ready=Unknown` with reason `ZeroEvidence` (and `Synced=True`): its objects are
+Configurations, which have no status for Krateo to judge, so this is its healthy state.
+
 ## Values
 
 | Value | Default | Effect |
@@ -215,7 +218,8 @@ ServiceAccounts, roles, bindings and ConfigMaps.
 
 Kept:
 
-- The `<Kind>Configuration` CRDs, one per kind, and any Configuration object you made yourself.
+- The `<Kind>Configuration` CRDs, one per kind, and any Configuration object you made yourself. While those CRDs
+  exist, Kubernetes also lists their API version as the `APIService` `v1alpha1.azuredevops.krateo.io`.
 - The `MutatingAdmissionPolicy` and `MutatingAdmissionPolicyBinding`
   `krateo-oas-version-azuredevops-krateo-io`.
 - The controllers' Leases in the namespace, and Kubernetes events.
