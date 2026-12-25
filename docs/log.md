@@ -11,6 +11,20 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-25 — oasgen-provider 1.22.0 (chart 0.34.0)
+
+- Pinned oasgen-provider 1.22.0, from 1.21.0. No RestDefinition changes; the floors stay `>= 1.21.0`.
+- No repeated password writes: a write to a referenced Secret that leaves the value unchanged no longer sends the
+  password or token to Azure DevOps again (the four `ServiceEndpoint*` kinds).
+- `GO-2026-7051` fixed.
+- A second installation that shares a kind with a live one is now refused before anything is created
+  ([usage](./usage.md#one-installation-per-kind-and-cluster)).
+- **Change for helm accounts without `get` on CustomResourceDefinitions** (a namespace-only account): set
+  `checkExistingInstallation: false` on install **and** upgrade, or both now fail.
+- On the update: every generated controller restarts and gets a key Secret; the provider may now `create` Secrets; each
+  resource with a Secret reference reports `AdoptedWithoutComparison` once. Do not change referenced Secrets meanwhile.
+  Going back to 1.21.0 needs preparation. See [usage](./usage.md#upgrading-oasgen-provider-to-1220).
+
 ## 2026-12-25 — installable through Krateo, and a README in each package (chart 0.33.1)
 
 - **Up to 0.33.0, neither chart could be installed through Krateo.** Krateo adds a top-level `global` value to every

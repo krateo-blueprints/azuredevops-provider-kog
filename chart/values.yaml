@@ -17,3 +17,7 @@ resourceGroup: azuredevops.krateo.io
 # rest-dynamic-controller pod whether or not a CR of its kind exists, so this sets the
 # provider's pod count. Before removing a kind from a running install, delete its CRs.
 kinds: []
+
+# Refuse to install a kind that another live installation already owns. The check reads CustomResourceDefinitions and
+# RestDefinitions; set false for an account without that right. oasgen-provider then still refuses a second owner itself.
+checkExistingInstallation: true

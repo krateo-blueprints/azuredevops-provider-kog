@@ -13,6 +13,11 @@
       "default": "azuredevops.krateo.io",
       "description": "API group of every generated CRD. Immutable per RestDefinition once applied."
     },
+    "checkExistingInstallation": {
+      "type": "boolean",
+      "default": true,
+      "description": "Refuse a kind that another live installation already owns. Reads CustomResourceDefinitions and RestDefinitions; false for an account without that right."
+    },
     "kinds": {
       "type": "array",
       "default": [],

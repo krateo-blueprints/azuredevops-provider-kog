@@ -11,6 +11,11 @@ A second chart, `azuredevops-provider-kog-config`, tells those controllers which
 ## Before you install
 
 - Kubernetes 1.36 or later.
+- One installation per kind and cluster: a second one that shares a kind is refused. The check reads CustomResourceDefinitions
+  and RestDefinitions; without that right, set `checkExistingInstallation: false`.
+- On chart 0.33.1 and older, do not create a second copy with the same kinds: oasgen-provider refuses it, and its
+  RestDefinitions then stay in deletion
+  ([known issue](https://github.com/krateo-blueprints/azuredevops-provider-kog/blob/main/docs/usage.md#one-installation-per-kind-and-cluster)).
 - `oasgen-provider-crds`, then `oasgen-provider`, both 1.21.0 or later
   ([commands](https://github.com/krateo-blueprints/azuredevops-provider-kog/blob/main/examples/dev-cluster/README.md)).
 - Not the classic `azuredevops-provider` on the same cluster: it uses the same API group
@@ -31,7 +36,7 @@ This chart first, the config chart second. Use one of the two ways.
 namespace. Define it in your shell; the steps below use it.
 
 ```sh
-VERSION=0.33.1
+VERSION=0.34.0
 rds() {
   kubectl get restdefinitions.ogen.krateo.io -n krateo-system \
     -o jsonpath='{range .items[?(@.spec.resourceGroup=="azuredevops.krateo.io")]}restdefinitions.ogen.krateo.io/{.metadata.name}{"\n"}{end}'
@@ -91,8 +96,8 @@ kubectl wait compositiondefinitions azuredevops-provider-kog azuredevops-provide
 Then create the provider composition. The chart values go under `spec`:
 
 ```sh
-kubectl apply -f - <<'YAML'
-apiVersion: composition.krateo.io/v0-33-1
+kubectl apply -f - <<YAML
+apiVersion: composition.krateo.io/v$(echo "$VERSION" | tr . -)
 kind: AzuredevopsProviderKog
 metadata: {name: ado, namespace: krateo-system}
 spec: {}
@@ -115,8 +120,8 @@ kubectl wait -n krateo-system --for=condition=Ready $(rds) --timeout=10m
 Then create the second composition:
 
 ```sh
-kubectl apply -f - <<'YAML'
-apiVersion: composition.krateo.io/v0-33-1
+kubectl apply -f - <<YAML
+apiVersion: composition.krateo.io/v$(echo "$VERSION" | tr . -)
 kind: AzuredevopsProviderKogConfig
 metadata: {name: ado-config, namespace: krateo-system}
 spec: {}
@@ -132,6 +137,7 @@ Configurations, which have no status for Krateo to judge, so this is its healthy
 |---|---|---|
 | `resourceGroup` | `azuredevops.krateo.io` | API group of every generated CRD. Do not change it on an installed release. |
 | `kinds` | `[]` (all 25) | Kinds to render, by name. Each one costs a controller pod. Delete a kind's resources before removing it. |
+| `checkExistingInstallation` | `true` | Refuse a kind another installation owns. `false` if you may not read CRDs or RestDefinitions. |
 
 Kind names: `CheckApproval`, `CheckExclusiveLock`, `CheckRequiredTemplate`, `CheckTask`, `Environment`,
 `Feed`, `FeedPermission`, `GitPush`, `GitRepository`, `Group`, `GroupMembership`, `Pipeline`,
