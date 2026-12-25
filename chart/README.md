@@ -96,8 +96,8 @@ kubectl wait compositiondefinitions azuredevops-provider-kog azuredevops-provide
 Then create the provider composition. The chart values go under `spec`:
 
 ```sh
-kubectl apply -f - <<'YAML'
-apiVersion: composition.krateo.io/v0-33-1
+kubectl apply -f - <<YAML
+apiVersion: composition.krateo.io/v$(echo "$VERSION" | tr . -)
 kind: AzuredevopsProviderKog
 metadata: {name: ado, namespace: krateo-system}
 spec: {}
@@ -120,8 +120,8 @@ kubectl wait -n krateo-system --for=condition=Ready $(rds) --timeout=10m
 Then create the second composition:
 
 ```sh
-kubectl apply -f - <<'YAML'
-apiVersion: composition.krateo.io/v0-33-1
+kubectl apply -f - <<YAML
+apiVersion: composition.krateo.io/v$(echo "$VERSION" | tr . -)
 kind: AzuredevopsProviderKogConfig
 metadata: {name: ado-config, namespace: krateo-system}
 spec: {}

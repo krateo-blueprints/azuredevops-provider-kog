@@ -29,7 +29,7 @@ helm install azuredevops-provider-kog-config oci://ghcr.io/krateo-blueprints/cha
 ```
 
 Through Krateo: a `CompositionDefinition` for this chart, then an `AzuredevopsProviderKogConfig`
-composition with `apiVersion: composition.krateo.io/v0-33-1`. The full steps for both charts, in order,
+composition whose `apiVersion` is `composition.krateo.io/v` followed by the chart version with `-` for `.`. The full steps for both charts, in order,
 are in the
 [provider chart's README](https://github.com/krateo-blueprints/azuredevops-provider-kog/blob/main/chart/README.md#install).
 

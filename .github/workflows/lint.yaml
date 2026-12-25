@@ -138,4 +138,16 @@ jobs:
               echo "::error::$c/README.md carries CHART_VERSION, which the release does not stamp"; exit 1
             fi
           done
+      # A composition's apiVersion carries the chart version, so a literal one goes stale at the next release and the
+      # README's example then fails ("no matches for kind"). The examples derive it from VERSION. The control plants one.
+      - name: The package READMEs name no composition version literally
+        run: |
+          set -euo pipefail
+          refused() { test -f "$1" && grep -nE 'composition\.krateo\.io/v[0-9]' "$1"; }
+          for f in chart/README.md config-chart/README.md; do
+            test -f "$f"
+            { cat "$f"; echo 'apiVersion: composition.krateo.io/v0-33-1'; } > planted.md
+            refused planted.md > /dev/null || { echo "::error::control: a planted version in $f was not refused"; exit 1; }
+            if refused "$f"; then echo "::error::$f names a composition version literally; derive it from VERSION"; exit 1; fi
+          done
       - run: python3 hack/render-check.py /tmp/render.yaml chart http://localhost:8081/render /tmp/render-config.yaml
