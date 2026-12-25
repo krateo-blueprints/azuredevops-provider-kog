@@ -12,7 +12,7 @@ timestamp: 2026-11-07T00:00:00Z
 ## Prerequisites
 
 - Kubernetes **>= 1.36** (required by the oasgen-provider 1.21.0 chart).
-- oasgen-provider **1.21.0** or later. Chart 0.33.0 pins 1.21.0 and needs it: the floor is `>= 1.21.0` (chart 0.32.0 is the last one with the floor `>= 1.16.0`). Install the `oasgen-provider-crds` chart, then `oasgen-provider`, then this chart. Before upgrading, read [Upgrading oasgen-provider to 1.21.0](#upgrading-oasgen-provider-to-1210), and the sections of the versions you skip.
+- oasgen-provider **1.21.0** or later. Chart 0.33.1 pins 1.21.0 and needs it: the floor is `>= 1.21.0` (chart 0.32.0 is the last one with the floor `>= 1.16.0`). Install the `oasgen-provider-crds` chart, then `oasgen-provider`, then this chart. Before upgrading, read [Upgrading oasgen-provider to 1.21.0](#upgrading-oasgen-provider-to-1210), and the sections of the versions you skip.
   [examples/dev-cluster](../examples/dev-cluster/README.md) has the commands.
 - An organization on Azure DevOps Services, the cloud service (`dev.azure.com`). Self-hosted Azure DevOps Server is
   not supported.
@@ -22,7 +22,7 @@ timestamp: 2026-11-07T00:00:00Z
 
 ```sh
 helm install azuredevops-provider-kog oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog \
-  --version 0.33.0 --namespace krateo-system
+  --version 0.33.1 --namespace krateo-system
 ```
 
 Both charts are also in the krateo-blueprints helm index (`operators` channel), with the same bytes.
@@ -52,7 +52,7 @@ kubectl -n krateo-system create secret generic azuredevops-pat \
   --from-literal=username=kog --from-literal=token="$AZURE_DEVOPS_PAT"
 helm install azuredevops-provider-kog-config \
   oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
-  --version 0.33.0 --namespace krateo-system
+  --version 0.33.1 --namespace krateo-system
 ```
 
 Use a PAT scoped to one organization: global PATs stop working on 2026-12-01.
@@ -650,7 +650,7 @@ Then, in this order:
 
 1. `helm upgrade` `oasgen-provider-crds` to 1.21.0.
 2. `helm upgrade` `oasgen-provider` to 1.21.0.
-3. `helm upgrade` the chart and the config chart to 0.33.0.
+3. `helm upgrade` the chart and the config chart to 0.33.1.
 
 **The order matters.** Source-read: the 1.21.0 CRDs chart adds `omitUnchanged` to a verb of the RestDefinition CRD. A CRD that
 does not have the field drops it without an error. What helm does when chart 0.33.0 is installed against the older CRD
@@ -665,9 +665,9 @@ kubectl -n krateo-system get restdefinition azuredevops-provider-kog-teamproject
 **Going back to an older oasgen-provider.** First `helm upgrade` this chart and the config chart to 0.32.0, then downgrade
 `oasgen-provider` and its CRDs. An older CRD drops `omitUnchanged` from a RestDefinition that declares it, without an
 error, and upgrading the CRDs again does not bring it back (upstream release notes): the chart must be applied again.
-If chart 0.33.0 stayed installed, `helm upgrade` to 0.33.0 again may not restore the field, because Helm 3 compares the
+If chart 0.33.0 or 0.33.1 stayed installed, `helm upgrade` to the same version again may not restore the field, because Helm 3 compares the
 two chart renders, not the live object, for a custom resource (read from Helm's source, not run): upgrade to 0.32.0 and
-then to 0.33.0, and check with the command above. An older controller also has again the fault of
+then to 0.33.1, and check with the command above. An older controller also has again the fault of
 [Fixed in 0.33.0](#fixed-in-0330-a-failed-teamproject-rename-could-create-a-second-project).
 
 **Every generated controller restarts.** The controller image follows the `oasgen-provider` version, so each generated

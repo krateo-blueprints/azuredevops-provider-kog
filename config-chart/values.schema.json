@@ -4,6 +4,10 @@
   "type": "object",
   "additionalProperties": false,
   "properties": {
+    "global": {
+      "type": "object",
+      "description": "Injected by Krateo (composition-dynamic-controller) at install. Not set by hand."
+    },
     "resourceGroup": {
       "type": "string",
       "default": "azuredevops.krateo.io"

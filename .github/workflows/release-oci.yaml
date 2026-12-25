@@ -86,6 +86,20 @@ jobs:
             echo "$f: version and appVersion are CHART_VERSION"
           done
 
+      # Only Chart.yaml and values.yaml are stamped, so the package READMEs name the version literally.
+      - name: The package READMEs name this version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          api="composition.krateo.io/v${VERSION//./-}"
+          for f in chart/README.md config-chart/README.md; do
+            grep -qxF "VERSION=$VERSION" "$f" || { echo "::error::$f does not set VERSION=$VERSION"; exit 1; }
+            others=$(grep -oE 'composition\.krateo\.io/v[0-9]+-[0-9]+-[0-9]+' "$f" | grep -vxF "$api" || true)
+            [ -z "$others" ] || { echo "::error::$f names $others, not $api"; exit 1; }
+            echo "$f names $VERSION"
+          done
+
       # The lint gate (retracted-pin) read oasgen-provider's retracted-versions.yaml when lint RAN, which can be
       # well before this tag: chart 0.11.0's lint read it at 08:42:11Z, five minutes before upstream changed it
       # (2026-11-16). A version retracted in between would otherwise ship. So read the list again here, against

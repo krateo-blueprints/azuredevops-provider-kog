@@ -11,6 +11,30 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-25 — installable through Krateo, and a README in each package (chart 0.33.1)
+
+- **Up to 0.33.0, neither chart could be installed through Krateo.** Krateo adds a top-level `global` value to every
+  composition, and both `values.schema.json` set `additionalProperties: false` without declaring it, so helm refused the
+  values (`additional properties 'global' not allowed`). Plain `helm install` was not affected. Both schemas now declare
+  `global` as an object; every other unknown value is still refused.
+- Both packages now carry a `README.md`: prerequisites, install through Krateo or helm, values, removal, and what stays
+  after removal.
+- No template changes. CI renders both charts with `global` and with an unknown value, and checks each package for its
+  README. A release refuses a README that does not name the version being released.
+- Measured before the release, both packages built from this change, on Kubernetes 1.36.4 with core-provider
+  2.13.193 and oasgen-provider 1.21.0, installed through Krateo as the README says: 25 RestDefinitions Ready
+  after about 3 minutes; TeamProject, GitRepository, GitPush, Pipeline, PipelinePermission and Environment
+  created and read back in a real organisation; TeamProject, GitRepository, PipelinePermission and Environment
+  also updated; those with a delete verb deleted, with a 404 afterwards; both packages removed in the README's order. Of the whole cluster, only what
+  "What stays after removal" names was left.
+- Control: Krateo refuses 0.33.0 with `ValuesSchemaViolation`, because its schema does not allow the `global`
+  key Krateo adds.
+- The README also says how to free a resource left in deletion because this chart was removed first
+  ([oasgen-provider#1378](https://github.com/krateo-platformops/oasgen-provider/issues/1378)). Measured with a real
+  repository: deleted in Azure DevOps 100 seconds after its ConfigMap was back. In that run the provider composition had
+  also been created again first, which did not help. The steps as written, without that, were measured with a resource
+  that never existed in Azure DevOps: gone after about 2 minutes.
+
 ## 2026-12-24 — oasgen-provider 1.21.0 (chart 0.33.0)
 
 - Pinned oasgen-provider 1.21.0 ([release](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.21.0)), from 1.20.0, to be released as chart 0.33.0. The `krateo.io/requires-*` floors of both charts go from `>= 1.16.0` to `>= 1.21.0`.
