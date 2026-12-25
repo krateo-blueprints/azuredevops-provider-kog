@@ -11,7 +11,7 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
-## [DATE] — oasgen-provider 1.22.0 (chart 0.34.0)
+## 2026-12-25 — oasgen-provider 1.22.0 (chart 0.34.0)
 
 - Pinned oasgen-provider 1.22.0, from 1.21.0. No RestDefinition changes; the floors stay `>= 1.21.0`.
 - No repeated password writes: a write to a referenced Secret that leaves the value unchanged no longer sends the
