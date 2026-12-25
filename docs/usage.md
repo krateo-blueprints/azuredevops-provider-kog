@@ -162,14 +162,16 @@ the annotation `krateo.io/owned-by-restdefinition` of its CustomResourceDefiniti
 The check reads that CustomResourceDefinition and, if it names another owner, lists the RestDefinitions, so whoever
 installs needs `get` on CustomResourceDefinitions and `list` on RestDefinitions across the cluster. Without them, set
 `checkExistingInstallation: false`, on install and on every upgrade; oasgen-provider then still refuses a second owner
-itself. `helm template` sees no cluster and checks nothing. Under Krateo the rights are source-read, not yet measured:
-chart-inspector renders with read access to every resource and derives the composition controller's rights from what the
-render read. Also source-read: because the chart calls `lookup`, the composition controller asks chart-inspector on every
-pass instead of reusing the rights it derived before.
+itself. `helm template` sees no cluster and checks nothing. Under Krateo the lookups work, with no "forbidden" in the
+logs (measured on chart 0.34.0 with core-provider 2.13.193): chart-inspector renders with read access to every resource
+and derives the composition controller's rights from what the render read. Also source-read: because the chart calls
+`lookup`, the composition controller asks chart-inspector on every pass instead of reusing the rights it derived before.
 
 **Known issue in 0.33.1 and older** (measured with 0.33.1 on oasgen-provider 1.21.0, through Krateo): a second copy is
 refused only by oasgen-provider, kind by kind. The first installation is unharmed, but the second one's 25
-RestDefinitions stay in deletion (still there after 15 minutes). There is no proven way out yet.
+RestDefinitions stay in deletion (still there after 15 minutes). Updating oasgen-provider to 1.22.0 did not free them
+(still there 10 minutes after deletion), nor did restarting oasgen-provider (5 more minutes). There is no proven way out
+yet. Updating the first installation to 0.34.0 works all the same while the stuck copy is there (measured).
 
 ### Known issue: a create interrupted by a network error can leave a CR stuck
 
