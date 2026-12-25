@@ -11,8 +11,8 @@ A second chart, `azuredevops-provider-kog-config`, tells those controllers which
 ## Before you install
 
 - Kubernetes 1.36 or later.
-- One installation per kind and cluster: a second one that shares a kind is refused. The check needs `get` on
-  CustomResourceDefinitions.
+- One installation per kind and cluster: a second one that shares a kind is refused. The check reads CustomResourceDefinitions
+  and RestDefinitions; without that right, set `checkExistingInstallation: false`.
 - `oasgen-provider-crds`, then `oasgen-provider`, both 1.21.0 or later
   ([commands](https://github.com/krateo-blueprints/azuredevops-provider-kog/blob/main/examples/dev-cluster/README.md)).
 - Not the classic `azuredevops-provider` on the same cluster: it uses the same API group
@@ -134,6 +134,7 @@ Configurations, which have no status for Krateo to judge, so this is its healthy
 |---|---|---|
 | `resourceGroup` | `azuredevops.krateo.io` | API group of every generated CRD. Do not change it on an installed release. |
 | `kinds` | `[]` (all 25) | Kinds to render, by name. Each one costs a controller pod. Delete a kind's resources before removing it. |
+| `checkExistingInstallation` | `true` | Refuse a kind another installation owns. `false` if you may not read CRDs or RestDefinitions. |
 
 Kind names: `CheckApproval`, `CheckExclusiveLock`, `CheckRequiredTemplate`, `CheckTask`, `Environment`,
 `Feed`, `FeedPermission`, `GitPush`, `GitRepository`, `Group`, `GroupMembership`, `Pipeline`,

@@ -81,3 +81,36 @@ control "gone owner counted" 's/{{- \$exists -}}$/true/'
 control "live owner ignored" 's/{{- \$exists = "true" -}}//'
 control "kinds ignored" 's/if include "azuredevops-provider-kog.kindEnabled" (list $root $kind)/if true/'
 control "resourceGroup ignored" 's/$plural $root.Values.resourceGroup/$plural "azuredevops.krateo.io"/'
+
+# The switch: with checkExistingInstallation false, no lookup is made. A cluster is not needed to see that: every lookup
+# is replaced by a call that fails the render, so a render that succeeds made none.
+cp "$tmp/helpers.orig" "$helpers"
+rm "$tmp/chart/templates/zz-test.yaml"
+cp "$root/chart/values.schema.json" "$tmp/chart/values.schema.json"
+once="$tmp/chart/templates/once.yaml"
+sed -e 's/(lookup [^)]*)/(fail "lookup-called")/' -e 's/:= lookup .* }}/:= fail "lookup-called" }}/' \
+  "$root/chart/templates/once.yaml" > "$tmp/once.orig"
+! grep -rE '(\(|:= )lookup "' "$tmp/once.orig" "$tmp/chart/templates" --exclude=once.yaml ||
+  { echo "::error::a lookup was not replaced, or there is one outside once.yaml"; exit 1; }
+
+switch() { # prints the failed cases, one per line
+  local c name value want out got
+  for c in "default||lookup" "true|true|lookup" "false|false|no-lookup" "absent, as after --reuse-values|null|lookup"; do
+    IFS='|' read -r name value want <<<"$c"
+    got=no-lookup
+    if ! out="$(helm template me "$tmp/chart" -n ns ${value:+--set "checkExistingInstallation=$value"} 2>&1)"; then
+      if grep -q lookup-called <<<"$out"; then got=lookup; else got="another error: $out"; fi
+    fi
+    [ "$got" = "$want" ] || echo "switch $name: wanted $want, got $got"
+  done
+}
+
+cp "$tmp/once.orig" "$once"
+failed="$(switch)"
+[ -z "$failed" ] || { echo "::error::$failed"; exit 1; }
+echo "ok: 4 switch cases, lookups only when the switch is not false"
+sed 's/if ne (toString .Values.checkExistingInstallation) "false"/if true/' "$tmp/once.orig" > "$once"
+if cmp -s "$once" "$tmp/once.orig"; then echo "::error::control 'switch ignored' changed nothing"; exit 1; fi
+red="$(switch)"
+[ -n "$red" ] || { echo "::error::control 'switch ignored' left every case green"; exit 1; }
+echo "ok: control 'switch ignored' is red: $(echo "$red" | cut -d: -f1 | paste -sd, -)"

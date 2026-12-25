@@ -19,6 +19,8 @@ Curated history; release notes live in GitHub Releases.
 - `GO-2026-7051` fixed.
 - A second installation that shares a kind with a live one is now refused before anything is created
   ([usage](./usage.md#one-installation-per-kind-and-cluster)).
+- **Change for helm accounts without `get` on CustomResourceDefinitions** (a namespace-only account): set
+  `checkExistingInstallation: false` on install **and** upgrade, or both now fail.
 - On the update: every generated controller restarts and gets a key Secret; the provider may now `create` Secrets; each
   resource with a Secret reference reports `AdoptedWithoutComparison` once. Do not change referenced Secrets meanwhile.
   Going back to 1.21.0 needs preparation. See [usage](./usage.md#upgrading-oasgen-provider-to-1220).
