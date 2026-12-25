@@ -21,7 +21,14 @@ Curated history; release notes live in GitHub Releases.
   after removal.
 - No template changes. CI renders both charts with `global` and with an unknown value, and checks each package for its
   README. A release refuses a README that does not name the version being released.
-- Checked by render only. Installing through Krateo and removing again is not yet measured.
+- Measured before the release, both packages built from this change, on Kubernetes 1.36.4 with core-provider
+  2.13.193 and oasgen-provider 1.21.0, installed through Krateo as the README says: 25 RestDefinitions Ready
+  after about 3 minutes; TeamProject, GitRepository, GitPush, Pipeline, PipelinePermission and Environment
+  created and read back in a real organisation; TeamProject, GitRepository, PipelinePermission and Environment
+  also updated; those with a delete verb deleted, with a 404 afterwards; both packages removed in the README's order. Of the whole cluster, only what
+  "What stays after removal" names was left.
+- Control: Krateo refuses 0.33.0 with `ValuesSchemaViolation`, because its schema does not allow the `global`
+  key Krateo adds.
 
 ## 2026-12-24 — oasgen-provider 1.21.0 (chart 0.33.0)
 
