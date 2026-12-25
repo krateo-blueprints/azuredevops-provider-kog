@@ -1,7 +1,7 @@
 ---
 type: Runbook
 title: azuredevops-provider-kog — operator runbook and alerts
-description: What to watch and what to do when running azuredevops-provider-kog on oasgen-provider 1.8.3 (chart 0.26.0), 1.11.0 (chart 0.27.0), 1.16.0 (chart 0.28.0), 1.17.0 (chart 0.29.0), 1.18.0 (chart 0.30.0), 1.19.0 (chart 0.31.0), 1.20.0 (chart 0.32.0) or 1.21.0 (chart 0.33.0), 1.22.0 (chart 0.34.0) — alert thresholds derived from a 61.8 h soak baseline measured on 1.8.3, and a step for every Ready reason the controllers can write.
+description: What to watch and what to do when running azuredevops-provider-kog on oasgen-provider 1.8.3 (chart 0.26.0), 1.11.0 (chart 0.27.0), 1.16.0 (chart 0.28.0), 1.17.0 (chart 0.29.0), 1.18.0 (chart 0.30.0), 1.19.0 (chart 0.31.0), 1.20.0 (chart 0.32.0), 1.21.0 (chart 0.33.0) or 1.22.0 (chart 0.34.0) — alert thresholds derived from a 61.8 h soak baseline measured on 1.8.3, and a step for every Ready reason the controllers can write.
 resource: oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog
 tags: [runbook, alerts, operations, ready-reasons, soak]
 timestamp: 2026-12-09T00:00:00Z

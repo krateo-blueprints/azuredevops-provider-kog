@@ -675,8 +675,9 @@ This comes from oasgen-provider, so it applies to any chart version running on 1
   upgrade.** The same applies when the key Secret is lost and the controller restarts. If a value did change then, push
   it as below once the resource is `Ready`.
 - **Measured on 1.22.0-rc5** [CHECK ON RELEASE]: the update from 1.21.0 wrote nothing; a referenced value changed
-  afterwards gave one write; there were no writes without a change; a controller that could not read its key reported
-  `DigestKeyUnavailable` after 2 minutes, wrote nothing, and recovered without a write.
+  afterwards gave one write; there were no writes without a change; a controller restarted without its key Secret
+  (the provider stopped, so that it did not recreate it) reported `DigestKeyUnavailable` after 2 minutes, wrote nothing,
+  and recovered without a write.
 - **One known needless write** (oasgen-provider#1373, not measured on this chart): removing a referenced entry from a
   Secret and restoring it with the same value sends one update.
 - **Deliberate push** (measured on 1.21.0 and on 1.22.0-rc3 [CHECK ON RELEASE]: exactly one write). It sends the value
