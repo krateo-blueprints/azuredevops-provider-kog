@@ -152,6 +152,22 @@ with these values: the soak ran them BestEffort.
 - **oasgen-provider itself.** Its numbers are in the table for reference only. `rdc.resources`
   does not apply to it; it has its own top-level `resources` value, left unset here.
 
+### One installation per kind and cluster
+
+From chart 0.34.0 the chart refuses to install a kind that another live installation in the cluster already owns, before
+anything is created. Use the existing installation and delete the new one, or give the new one other `kinds`: two
+installations with no kind in common are allowed, and so is another `resourceGroup`. The owner of a kind is written in
+the annotation `krateo.io/owned-by-restdefinition` of its CustomResourceDefinition, as `<namespace>/<release>-<kind>`.
+
+The check reads that CustomResourceDefinition and, if it names another owner, lists the RestDefinitions, so whoever
+installs needs those rights (`helm template` sees no cluster and checks nothing). Under Krateo this is source-read, not
+yet measured: chart-inspector renders with read access to every resource and derives the composition controller's rights
+from what the render read.
+
+**Known issue in 0.33.1 and older** (measured with 0.33.1 on oasgen-provider 1.21.0, through Krateo): a second copy is
+refused only by oasgen-provider, kind by kind. The first installation is unharmed, but the second one's 25
+RestDefinitions stay in deletion (still there after 15 minutes). There is no proven way out yet.
+
 ### Known issue: a create interrupted by a network error can leave a CR stuck
 
 **Affects chart 0.12.0 and later** (oasgen-provider 0.76.0 onward; the code involved is present

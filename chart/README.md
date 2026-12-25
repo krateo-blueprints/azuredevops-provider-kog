@@ -11,6 +11,8 @@ A second chart, `azuredevops-provider-kog-config`, tells those controllers which
 ## Before you install
 
 - Kubernetes 1.36 or later.
+- One installation per kind and cluster: a second one that shares a kind is refused. The check needs `get` on
+  CustomResourceDefinitions.
 - `oasgen-provider-crds`, then `oasgen-provider`, both 1.21.0 or later
   ([commands](https://github.com/krateo-blueprints/azuredevops-provider-kog/blob/main/examples/dev-cluster/README.md)).
 - Not the classic `azuredevops-provider` on the same cluster: it uses the same API group

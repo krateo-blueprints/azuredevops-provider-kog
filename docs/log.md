@@ -17,6 +17,8 @@ Curated history; release notes live in GitHub Releases.
 - No repeated password writes: a write to a referenced Secret that leaves the value unchanged no longer sends the
   password or token to Azure DevOps again (the four `ServiceEndpoint*` kinds).
 - `GO-2026-7051` fixed.
+- A second installation that shares a kind with a live one is now refused before anything is created
+  ([usage](./usage.md#one-installation-per-kind-and-cluster)).
 - On the update: every generated controller restarts and gets a key Secret; the provider may now `create` Secrets; each
   resource with a Secret reference reports `AdoptedWithoutComparison` once. Do not change referenced Secrets meanwhile.
   Going back to 1.21.0 needs preparation. See [usage](./usage.md#upgrading-oasgen-provider-to-1220).
