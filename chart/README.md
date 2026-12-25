@@ -13,6 +13,9 @@ A second chart, `azuredevops-provider-kog-config`, tells those controllers which
 - Kubernetes 1.36 or later.
 - One installation per kind and cluster: a second one that shares a kind is refused. The check reads CustomResourceDefinitions
   and RestDefinitions; without that right, set `checkExistingInstallation: false`.
+- On chart 0.33.1 and older, do not create a second copy with the same kinds: oasgen-provider refuses it, and its
+  RestDefinitions then stay in deletion
+  ([known issue](https://github.com/krateo-blueprints/azuredevops-provider-kog/blob/main/docs/usage.md#one-installation-per-kind-and-cluster)).
 - `oasgen-provider-crds`, then `oasgen-provider`, both 1.21.0 or later
   ([commands](https://github.com/krateo-blueprints/azuredevops-provider-kog/blob/main/examples/dev-cluster/README.md)).
 - Not the classic `azuredevops-provider` on the same cluster: it uses the same API group

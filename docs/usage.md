@@ -670,8 +670,9 @@ What changes:
 
 This comes from oasgen-provider, so it applies to any chart version running on 1.22.0 or later. It concerns the four
 `ServiceEndpoint*` kinds; the other 21 reference no Secret. Details are in oasgen-provider's
-[resolver digest page](https://github.com/krateo-platformops/oasgen-provider/blob/1.22.0/go/oasgen-provider/docs/resolver-digest.md)
-[CHECK ON RELEASE].
+[resolver digest page](https://github.com/krateo-platformops/oasgen-provider/blob/1.22.0/go/oasgen-provider/docs/resolver-digest.md).
+The figures marked "measured on 1.22.0" come from a test API with its own kinds, not from this chart's kinds or Azure
+DevOps.
 
 - **The digest is keyed.** Up to 1.21.0 it follows the Secret's `resourceVersion`, so any write to the Secret, a label
   included, sends an update. From 1.22.0 it follows the referenced value, and `status.resolvedResolversDigest` reads
@@ -693,13 +694,16 @@ This comes from oasgen-provider, so it applies to any chart version running on 1
   and the new controller's first pass is adopted and **not sent**. **Do not change referenced Secrets during the
   upgrade.** The same applies when the key Secret is lost and the controller restarts. If a value did change then, push
   it as below once the resource is `Ready`.
-- **Measured on 1.22.0-rc5** [CHECK ON RELEASE]: the update from 1.21.0 wrote nothing; a referenced value changed
-  afterwards gave one write; there were no writes without a change; a controller restarted without its key Secret
-  (the provider stopped, so that it did not recreate it) reported `DigestKeyUnavailable` after 2 minutes, wrote nothing,
-  and recovered without a write.
+- **Measured on 1.22.0**, updated from 1.21.0:
+  - the update, with no value changed: 0 writes;
+  - a referenced value changed: 1 write;
+  - a change to the Secret that leaves the value alone: 0 writes (1.21.0: 1);
+  - a controller restarted without its key Secret: `DigestKeyUnavailable` after the 2 minutes of grace (seen at
+    153 seconds), 0 writes, and it recovers without one;
+  - the key Secret deleted while the controller ran: back after 10 seconds, 0 writes.
 - **One known needless write** (oasgen-provider#1373, not measured on this chart): removing a referenced entry from a
   Secret and restoring it with the same value sends one update.
-- **Deliberate push** (measured on 1.21.0 and on 1.22.0-rc3 [CHECK ON RELEASE]: exactly one write). It sends the value
+- **Deliberate push** (measured on 1.21.0 and on 1.22.0-rc3: exactly one write). It sends the value
   now in the Secret and needs `patch` on the resource's `/status` subresource:
 
   ```sh
@@ -712,10 +716,11 @@ This comes from oasgen-provider, so it applies to any chart version running on 1
 
 #### Going back to 1.21.0
 
-Without preparation, each resource with a Secret reference gets one write (measured on 1.22.0-rc3 [CHECK ON RELEASE]),
-which overwrites whatever was changed in Azure DevOps since. oasgen-provider reports the same on 1.22.0-rc5. oasgen-provider's
+Without preparation, each resource with a Secret reference gets one write (measured on 1.22.0: 5 of 5 resources, one
+write each), which overwrites whatever was changed in Azure DevOps since. oasgen-provider's
 [`hack/resolver-digest-wayback.py`](https://github.com/krateo-platformops/oasgen-provider/blob/1.22.0/hack/resolver-digest-wayback.py)
-[CHECK ON RELEASE] clears the digests first; with it there were 0 writes (measured on 1.22.0-rc3 only, not repeated on a later build [CHECK ON RELEASE]).
+clears the digests first; with it there were 0 writes (measured on 1.22.0 with 18 resources; in the control without it,
+5 of 5 were written).
 The order matters:
 
 1. Stop the provider (scale it to 0). If it runs, it starts the controllers again.
