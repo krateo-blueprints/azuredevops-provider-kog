@@ -26,6 +26,7 @@ apiVersion: azuredevops.krateo.io/v1alpha1
 kind: GitRepositoryConfiguration
 metadata:
   name: ado-config
+  namespace: krateo-system
 spec:
   authentication:
     basic:
