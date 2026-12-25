@@ -1,7 +1,7 @@
 ---
 type: Runbook
 title: azuredevops-provider-kog — operator runbook and alerts
-description: What to watch and what to do when running azuredevops-provider-kog on oasgen-provider 1.8.3 (chart 0.26.0), 1.11.0 (chart 0.27.0), 1.16.0 (chart 0.28.0), 1.17.0 (chart 0.29.0), 1.18.0 (chart 0.30.0), 1.19.0 (chart 0.31.0), 1.20.0 (chart 0.32.0) or 1.21.0 (chart 0.33.0) — alert thresholds derived from a 61.8 h soak baseline measured on 1.8.3, and a step for every Ready reason the controllers can write.
+description: What to watch and what to do when running azuredevops-provider-kog on oasgen-provider 1.8.3 (chart 0.26.0), 1.11.0 (chart 0.27.0), 1.16.0 (chart 0.28.0), 1.17.0 (chart 0.29.0), 1.18.0 (chart 0.30.0), 1.19.0 (chart 0.31.0), 1.20.0 (chart 0.32.0) or 1.21.0 (chart 0.33.0), 1.22.0 (chart 0.34.0) — alert thresholds derived from a 61.8 h soak baseline measured on 1.8.3, and a step for every Ready reason the controllers can write.
 resource: oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog
 tags: [runbook, alerts, operations, ready-reasons, soak]
 timestamp: 2026-12-09T00:00:00Z
@@ -11,7 +11,7 @@ timestamp: 2026-12-09T00:00:00Z
 
 This page is for the person who runs the provider. It covers chart **0.26.0** on oasgen-provider
 **1.8.3**, chart **0.27.0** on oasgen-provider **1.11.0** and chart **0.28.0** on oasgen-provider
-**1.16.0**, chart **0.29.0** on oasgen-provider **1.17.0** and chart **0.30.0** on oasgen-provider **1.18.0** and chart **0.31.0** on oasgen-provider **1.19.0** and chart **0.32.0** on oasgen-provider **1.20.0** and chart **0.33.0** on oasgen-provider **1.21.0**: the alerts to set up, the number behind
+**1.16.0**, chart **0.29.0** on oasgen-provider **1.17.0** and chart **0.30.0** on oasgen-provider **1.18.0** and chart **0.31.0** on oasgen-provider **1.19.0** and chart **0.32.0** on oasgen-provider **1.20.0** and chart **0.33.0** on oasgen-provider **1.21.0** and chart **0.34.0** on oasgen-provider **1.22.0**: the alerts to set up, the number behind
 each threshold, and what to do for every `Ready` reason the generated controllers can write.
 
 **Which version each statement is about.** Every measured number on this page (the soak, the alert
@@ -47,6 +47,10 @@ once, because its pods get new labels. See [usage](./usage.md#upgrading-oasgen-p
 `oasgen-provider`, then chart 0.33.1, which needs 1.21.0 or later. To go back, install chart 0.32.0 before downgrading
 `oasgen-provider`. Every generated controller restarts. See [usage](./usage.md#upgrading-oasgen-provider-to-1210).
 
+**Upgrade to 1.22.0.** Do not change referenced Secrets while it runs. `oasgen-provider-crds`, then `oasgen-provider`,
+then chart 0.34.0. Every generated controller restarts. To go back, read the steps first: an unprepared downgrade writes
+every resource that references a Secret. See [usage](./usage.md#upgrading-oasgen-provider-to-1220).
+
 > **Runbook reviewed against the 1.11.0 runtime: source, plus a functional live regression.** The
 > alert thresholds A1 to A9 are the 1.8.3 soak values and were **not re-derived** on 1.11.0: the live
 > regression (kind cluster, Kubernetes 1.36, 2026-12-17; upgrade 1.8.3 to 1.11.0, all 25
@@ -60,6 +64,12 @@ once, because its pods get new labels. See [usage](./usage.md#upgrading-oasgen-p
 Every threshold below comes from one measurement, the 72 h soak, and says how it was derived. Where
 nothing was measured the text says "not measured" and gives only what the upstream source states.
 
+> **Checked against the 1.21.0 to 1.22.0 diff (source-read).** Runtime changes: the keyed resolver digest, with two new
+> `ResolverDigestRecorded` reasons (below); `Ready=False`/`Creating` now carries the cause as its message on the one path
+> where it was empty; audit records name a delegated RESTAction (this chart has none); the ownership Lease timings can be
+> set (`REST_CONTROLLER_LEASE_*`, defaults unchanged). No existing `Ready` reason is changed. Statements below are older
+> and were not re-measured on 1.22.0.
+>
 > **Checked against the 1.20.0 to 1.21.0 diff (source-read; nothing here was run).** The oasgen-provider compare
 > 1.20.0...1.21.0 has 9 commits and 33 files. Runtime changes in the rest-dynamic-controller: a pending update no longer rewrites
 > `status` (so `status.id` stays; `TeamProject` is the kind here that is async), `omitUnchanged` (used by `TeamProject`
@@ -796,13 +806,13 @@ see them.
 `DigestFieldAbsent`) are the controller's own and do not affect `Ready`. A parent that reads only
 `Ready` and `Synced` does not see them. No alert is derived from them; the soak did not read them.
 
-From oasgen-provider 1.22.0 [CHECK ON RELEASE] `ResolverDigestRecorded` has two more reasons (source-read):
+From oasgen-provider 1.22.0 `ResolverDigestRecorded` has two more reasons (source-read):
 
 - `AdoptedWithoutComparison` (`True`): not a fault. The current Secret values became the baseline without being sent,
   and the reason stays after later pushes.
 - `DigestKeyUnavailable` (`False`): a changed Secret value is **not** detected. Check that the Secret named in the
   message (`<restdefinition>-controller-digest-key`) exists and that the controller may `get` it. The reason clears by
-  itself once the key is readable.
+  itself once the key is readable. No Event is written for it.
 
 See [Secret rotation detection from oasgen-provider 1.22.0](usage.md#secret-rotation-detection-from-oasgen-provider-1220).
 

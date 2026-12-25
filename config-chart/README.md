@@ -23,7 +23,7 @@ kubectl -n krateo-system create secret generic azuredevops-pat \
 With helm, after the provider chart:
 
 ```sh
-VERSION=0.33.1
+VERSION=0.34.0
 helm install azuredevops-provider-kog-config oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
   --version "$VERSION" --namespace krateo-system
 ```
