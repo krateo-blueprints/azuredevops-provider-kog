@@ -695,6 +695,19 @@ Measured (kind, Kubernetes 1.36, core-provider 2.13.193, chart 0.33.1, update fr
 The update does not reliably repair a cluster whose controllers already lost their RBAC (upstream
 [#1394](https://github.com/krateo-platformops/oasgen-provider/issues/1394)).
 
+Measured 2026-12-26 against a real Azure DevOps organization (kind, Kubernetes 1.36, core-provider 2.13.193), starting
+with chart 0.34.1 on 1.22.0 and six live objects (TeamProject, GitRepository, GitPush, Pipeline, Environment,
+PipelinePermission), then updating oasgen-provider to 1.24.0 and the charts to 0.35.0:
+
+- The custom resources, RestDefinitions and CRDs kept their uids, and the objects their Azure DevOps ids. After each of
+  the two updates Azure DevOps listed the same projects, repositories, pipelines and environments, none added and none
+  missing.
+- With those objects there, a second installation was refused, in another namespace and in the same one.
+- Afterwards the same objects were changed (project description, repository name, environment description, pipeline
+  permission revoked) and deleted.
+
+Not covered: the other 19 kinds, an update under load, and removal in a wrong order.
+
 ### Upgrading oasgen-provider to 1.22.0
 
 Chart 0.34.0 pins oasgen-provider 1.22.0. It changes no RestDefinition, and both charts' floors stay `>= 1.21.0`: the
