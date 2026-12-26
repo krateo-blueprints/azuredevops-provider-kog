@@ -1,7 +1,7 @@
 ---
 type: Usage
 title: azuredevops-provider-kog — usage
-description: How to install azuredevops-provider-kog on a cluster running oasgen-provider 1.22.0, provide the Azure DevOps PAT, know what the controller logs unredacted, and migrate from the unmigrated classic provider or legacy KOG chart.
+description: How to install azuredevops-provider-kog on a cluster running oasgen-provider 1.24.0, provide the Azure DevOps PAT, know what the controller logs unredacted, and migrate from the unmigrated classic provider or legacy KOG chart.
 resource: oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog
 tags: [krateo, kog, usage, install, migration]
 timestamp: 2026-11-07T00:00:00Z
@@ -11,8 +11,8 @@ timestamp: 2026-11-07T00:00:00Z
 
 ## Prerequisites
 
-- Kubernetes **>= 1.36** (required by the oasgen-provider 1.22.0 chart).
-- oasgen-provider **1.21.0** or later. Chart 0.34.0 pins 1.22.0; the floor is `>= 1.21.0` (chart 0.32.0 is the last one with the floor `>= 1.16.0`). Install the `oasgen-provider-crds` chart, then `oasgen-provider`, then this chart. Before upgrading, read [Upgrading oasgen-provider to 1.22.0](#upgrading-oasgen-provider-to-1220), and the sections of the versions you skip.
+- Kubernetes **>= 1.36** (required by the oasgen-provider 1.24.0 chart).
+- oasgen-provider **1.21.0** or later. Chart 0.35.0 pins 1.24.0; the floor is `>= 1.21.0` (chart 0.32.0 is the last one with the floor `>= 1.16.0`). Install the `oasgen-provider-crds` chart, then `oasgen-provider`, then this chart. Before upgrading, read [Upgrading oasgen-provider to 1.24.0](#upgrading-oasgen-provider-to-1240), and the sections of the versions you skip.
   [examples/dev-cluster](../examples/dev-cluster/README.md) has the commands.
 - An organization on Azure DevOps Services, the cloud service (`dev.azure.com`). Self-hosted Azure DevOps Server is
   not supported.
@@ -22,7 +22,7 @@ timestamp: 2026-11-07T00:00:00Z
 
 ```sh
 helm install azuredevops-provider-kog oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog \
-  --version 0.34.1 --namespace krateo-system
+  --version 0.35.0 --namespace krateo-system
 ```
 
 Both charts are also in the krateo-blueprints helm index (`operators` channel), with the same bytes.
@@ -52,7 +52,7 @@ kubectl -n krateo-system create secret generic azuredevops-pat \
   --from-literal=username=kog --from-literal=token="$AZURE_DEVOPS_PAT"
 helm install azuredevops-provider-kog-config \
   oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
-  --version 0.34.1 --namespace krateo-system
+  --version 0.35.0 --namespace krateo-system
 ```
 
 Use a PAT scoped to one organization: global PATs stop working on 2026-12-01.
@@ -170,13 +170,23 @@ about the composition with the check, and 20 with `checkExistingInstallation: fa
 because the chart calls `lookup`, the composition controller asks chart-inspector on every pass instead of reusing the
 rights it derived before.
 
-**Known issue in 0.33.1 and older** (measured with 0.33.1 on oasgen-provider 1.21.0, through Krateo): a second copy is
-refused only by oasgen-provider, kind by kind
-([oasgen-provider#1383](https://github.com/krateo-platformops/oasgen-provider/issues/1383)). The first installation is
-unharmed, but the second one's 25 RestDefinitions stay in deletion (still there after 15 minutes). Updating
-oasgen-provider to 1.22.0 did not free them (still there 10 minutes after deletion), nor did restarting oasgen-provider
-(5 more minutes). There is no proven way out yet. Updating the first installation to 0.34.0 works all the same while the
-stuck copy is there (measured).
+**Known issue on oasgen-provider 1.22.0 and older** (measured with chart 0.33.1, through Krateo): a second copy that got
+past the chart is refused only by oasgen-provider, kind by kind
+([oasgen-provider#1383](https://github.com/krateo-platformops/oasgen-provider/issues/1383)), and deleting it leaves its
+25 RestDefinitions in deletion (still there after 15 minutes on 1.21.0 and 6 minutes on 1.22.0). Restarting
+oasgen-provider does not free them (measured after the update to 1.22.0, 5 minutes).
+
+A copy in a namespace that **sorts before** the first installation's does more harm on 1.22.0 and older: the controllers
+of the first installation read the copy's RestDefinition, not their own (source-read: the first RestDefinition of the
+kind in namespace and name order). Measured on 1.22.0: once the copy's OpenAPI ConfigMap was gone, deleting an
+`Environment` of the first installation did not finish (3 of 3 still there after 300 seconds); in the same state on
+1.24.0 it finished in 3 and 4 seconds. With the copy in a namespace that sorts **after** the first's, in the same state
+on 1.22.0, deleting an `Environment`, a `Queue` and a `Feed` of the first installation finished in 3 seconds, so the
+namespace order decides this.
+
+Update to oasgen-provider 1.24.0. Measured with the stuck copy in the first installation's namespace, in one sorting
+before it and in one sorting after it: the stuck RestDefinitions were gone within 21 seconds without help; no RBAC
+object, CRD or other object of the first installation was deleted or replaced.
 
 ### Known issue: a create interrupted by a network error can leave a CR stuck
 
@@ -653,6 +663,37 @@ Pipelines whose jobs need a build agent work the same way. Measured 2026-12-22 o
 pipeline with `pool: vmImage: ubuntu-latest` reached `completed`/`succeeded` on the resource and in Azure DevOps, a
 Microsoft-hosted agent ran the job, and there was exactly one run. In a private project, Microsoft-hosted agents need a
 parallel job: without one, Azure DevOps fails the run with "No hosted parallelism has been purchased or granted".
+
+### Upgrading oasgen-provider to 1.24.0
+
+Chart 0.35.0 pins oasgen-provider 1.24.0. It changes no RestDefinition, and both charts' floors stay `>= 1.21.0`.
+
+1. `helm upgrade` `oasgen-provider-crds` to 1.24.0.
+2. `helm upgrade` `oasgen-provider` to 1.24.0.
+3. `helm upgrade` the chart and the config chart to 0.35.0.
+
+Go straight from 1.22.0 to 1.24.0; do not install 1.23.0 in between. On 1.23.0, deleting a refused second copy can
+remove RBAC that the working installation needs. See the release notes of oasgen-provider
+[1.23.0](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.23.0) and
+[1.24.0](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.24.0).
+
+What changes (source-read):
+
+- A controller reads the RestDefinition that owns its CRD (annotation `krateo.io/owned-by-restdefinition`), not the
+  first one of the kind by name.
+- Deleting a RestDefinition that does not own the CRD now completes, and leaves the RBAC it shares with the owner.
+
+Measured (kind, Kubernetes 1.36, core-provider 2.13.193, chart 0.33.1, update from 1.22.0 and back):
+
+- With one installation: no CRD or RestDefinition is replaced; oasgen-provider and the 25 controllers restart. At most
+  4 of the 25 RestDefinitions were not `Ready`, in one sample right after the update and one right after going back
+  (samples 10 seconds apart).
+- A RestDefinition already stuck in deletion is released by the update (see the known issue above).
+- Controllers that have resources read their CRD more often: about 360 reads an hour and controller, against none on
+  1.22.0 (measured on three controllers with one resource each, over 20 minutes).
+
+The update does not reliably repair a cluster whose controllers already lost their RBAC (upstream
+[#1394](https://github.com/krateo-platformops/oasgen-provider/issues/1394)).
 
 ### Upgrading oasgen-provider to 1.22.0
 

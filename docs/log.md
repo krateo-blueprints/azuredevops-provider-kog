@@ -11,6 +11,14 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-26 — oasgen-provider 1.24.0 (chart 0.35.0)
+
+- Pinned oasgen-provider 1.24.0, from 1.22.0. No RestDefinition changes; the floors stay `>= 1.21.0`. Go straight to
+  1.24.0: 1.23.0 is not needed in between, and should not be installed.
+- A second copy of this chart that hangs in deletion is released by the update, and the first installation's
+  controllers no longer read a copy's definition (1.22.0 did, when the copy's namespace sorted first).
+- See [usage](./usage.md#upgrading-oasgen-provider-to-1240).
+
 ## 2026-12-25 — the key Secrets that stay after removal (chart 0.34.1)
 
 - With oasgen-provider 1.22.0, removing this chart leaves one Secret per kind,
