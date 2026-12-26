@@ -17,6 +17,13 @@ Curated history; release notes live in GitHub Releases.
   1.24.0: 1.23.0 is not needed in between, and should not be installed.
 - A second copy of this chart that hangs in deletion is released by the update, and the first installation's
   controllers no longer read a copy's definition (1.22.0 did, when the copy's namespace sorted first).
+- Measured 2026-12-26 with the published charts against a real Azure DevOps organization (kind, Kubernetes 1.36,
+  core-provider 2.13.193):
+  - Fresh install of 0.35.0: 17 operations confirmed on TeamProject, GitRepository, GitPush, Pipeline, Environment and
+    PipelinePermission; a second installation refused; after removal, only what the README names differed in the cluster.
+  - 0.34.1 on 1.22.0, then 1.24.0, then 0.35.0, with 6 live objects: same uids and Azure DevOps ids, none added or
+    missing at Azure DevOps after the updates; changing and deleting the same objects afterwards worked.
+  - Not covered: the other 19 kinds, removal in a wrong order, an update under load.
 - See [usage](./usage.md#upgrading-oasgen-provider-to-1240).
 
 ## 2026-12-25 — the key Secrets that stay after removal (chart 0.34.1)
