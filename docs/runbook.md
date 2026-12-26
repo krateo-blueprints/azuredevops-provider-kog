@@ -1,7 +1,7 @@
 ---
 type: Runbook
 title: azuredevops-provider-kog — operator runbook and alerts
-description: What to watch and what to do when running azuredevops-provider-kog on oasgen-provider 1.8.3 (chart 0.26.0), 1.11.0 (chart 0.27.0), 1.16.0 (chart 0.28.0), 1.17.0 (chart 0.29.0), 1.18.0 (chart 0.30.0), 1.19.0 (chart 0.31.0), 1.20.0 (chart 0.32.0), 1.21.0 (chart 0.33.0) or 1.22.0 (chart 0.34.0) — alert thresholds derived from a 61.8 h soak baseline measured on 1.8.3, and a step for every Ready reason the controllers can write.
+description: What to watch and what to do when running azuredevops-provider-kog on oasgen-provider 1.8.3 (chart 0.26.0), 1.11.0 (chart 0.27.0), 1.16.0 (chart 0.28.0), 1.17.0 (chart 0.29.0), 1.18.0 (chart 0.30.0), 1.19.0 (chart 0.31.0), 1.20.0 (chart 0.32.0), 1.21.0 (chart 0.33.0), 1.22.0 (chart 0.34.0) or 1.24.0 (chart 0.35.0) — alert thresholds derived from a 61.8 h soak baseline measured on 1.8.3, and a step for every Ready reason the controllers can write.
 resource: oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog
 tags: [runbook, alerts, operations, ready-reasons, soak]
 timestamp: 2026-12-09T00:00:00Z
@@ -11,7 +11,7 @@ timestamp: 2026-12-09T00:00:00Z
 
 This page is for the person who runs the provider. It covers chart **0.26.0** on oasgen-provider
 **1.8.3**, chart **0.27.0** on oasgen-provider **1.11.0** and chart **0.28.0** on oasgen-provider
-**1.16.0**, chart **0.29.0** on oasgen-provider **1.17.0** and chart **0.30.0** on oasgen-provider **1.18.0** and chart **0.31.0** on oasgen-provider **1.19.0** and chart **0.32.0** on oasgen-provider **1.20.0** and chart **0.33.0** on oasgen-provider **1.21.0** and chart **0.34.0** on oasgen-provider **1.22.0**: the alerts to set up, the number behind
+**1.16.0**, chart **0.29.0** on oasgen-provider **1.17.0** and chart **0.30.0** on oasgen-provider **1.18.0** and chart **0.31.0** on oasgen-provider **1.19.0** and chart **0.32.0** on oasgen-provider **1.20.0** and chart **0.33.0** on oasgen-provider **1.21.0** and chart **0.34.0** on oasgen-provider **1.22.0** and chart **0.35.0** on oasgen-provider **1.24.0**: the alerts to set up, the number behind
 each threshold, and what to do for every `Ready` reason the generated controllers can write.
 
 **Which version each statement is about.** Every measured number on this page (the soak, the alert
@@ -51,6 +51,9 @@ once, because its pods get new labels. See [usage](./usage.md#upgrading-oasgen-p
 then chart 0.34.0. Every generated controller restarts. To go back, read the steps first: an unprepared downgrade writes
 every resource that references a Secret. See [usage](./usage.md#upgrading-oasgen-provider-to-1220).
 
+**Upgrade to 1.24.0.** `oasgen-provider-crds`, then `oasgen-provider`, then chart 0.35.0. See
+[usage](./usage.md#upgrading-oasgen-provider-to-1240).
+
 > **Runbook reviewed against the 1.11.0 runtime: source, plus a functional live regression.** The
 > alert thresholds A1 to A9 are the 1.8.3 soak values and were **not re-derived** on 1.11.0: the live
 > regression (kind cluster, Kubernetes 1.36, 2026-12-17; upgrade 1.8.3 to 1.11.0, all 25
@@ -64,6 +67,13 @@ every resource that references a Secret. See [usage](./usage.md#upgrading-oasgen
 Every threshold below comes from one measurement, the 72 h soak, and says how it was derived. Where
 nothing was measured the text says "not measured" and gives only what the upstream source states.
 
+> **Checked against the 1.22.0 to 1.24.0 diff (source-read).** Runtime changes: which RestDefinition a controller reads
+> when several declare one kind, and the deletion of a RestDefinition that does not own the CRD (it completes and leaves
+> the shared RBAC). New errors on a custom
+> resource: `records RestDefinition <namespace>/<name> as its owner, and no RestDefinition of that name declares this
+> kind`, and `records no owning RestDefinition and <n> RestDefinitions declare this kind (...); refusing to choose between
+> them`. No existing `Ready` reason is changed. Statements below are older and were not re-measured on 1.24.0.
+>
 > **Checked against the 1.21.0 to 1.22.0 diff (source-read).** Runtime changes: the keyed resolver digest, with two new
 > `ResolverDigestRecorded` reasons (below); `Ready=False`/`Creating` now carries the cause as its message on the one path
 > where it was empty; audit records name a delegated RESTAction (this chart has none); the ownership Lease timings can be
