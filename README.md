@@ -24,9 +24,12 @@ Prerequisite: oasgen-provider **1.21.0** or later on the cluster
 ([examples/dev-cluster](examples/dev-cluster/README.md)).
 
 ```sh
-helm install azuredevops-provider-kog oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog \
+helm install ado oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog \
   --namespace krateo-system
 ```
+
+`ado` is the release name. Keep it short: with oasgen-provider 1.22.0 to 1.25.0 a name over 20 characters leaves kinds
+not Ready ([the limit](chart/README.md#keep-the-name-short)). Keep the name of an existing installation.
 
 This chart is **mutually exclusive** with the classic provider (same API group). See
 [docs/usage.md](docs/usage.md) for migration.

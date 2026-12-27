@@ -21,9 +21,12 @@ timestamp: 2026-11-07T00:00:00Z
 ## Install
 
 ```sh
-helm install azuredevops-provider-kog oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog \
+helm install ado oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog \
   --version 0.35.0 --namespace krateo-system
 ```
+
+`ado` is the release name. Keep it short: with oasgen-provider 1.22.0 to 1.25.0 a name over 20 characters leaves kinds
+not Ready ([the limit](../chart/README.md#keep-the-name-short)). Keep the name of an existing installation.
 
 Both charts are also in the krateo-blueprints helm index (`operators` channel), with the same bytes.
 Each RestDefinition must report `READY=True` before its kind is served:
@@ -50,7 +53,7 @@ Then provide credentials and the Configurations:
 ```sh
 kubectl -n krateo-system create secret generic azuredevops-pat \
   --from-literal=username=kog --from-literal=token="$AZURE_DEVOPS_PAT"
-helm install azuredevops-provider-kog-config \
+helm install ado-config \
   oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
   --version 0.35.0 --namespace krateo-system
 ```
@@ -668,6 +671,18 @@ parallel job: without one, Azure DevOps fails the run with "No hosted parallelis
 
 Chart 0.35.0 pins oasgen-provider 1.24.0. It changes no RestDefinition, and both charts' floors stay `>= 1.21.0`.
 
+**Check the RestDefinition names before you upgrade.** With oasgen-provider 1.22.0 to 1.25.0, a RestDefinition whose
+name is longer than 52 characters does not become `Ready` ([the limit](../chart/README.md#keep-the-name-short)). This
+lists the ones in the cluster. It changes nothing, and needs `jq`:
+
+```sh
+kubectl get restdefinitions.ogen.krateo.io -A -o json |
+  jq -r '.items[] | select((.metadata.name | length) > 52) | "\(.metadata.namespace)/\(.metadata.name)"'
+```
+
+It must run without an error and print nothing. If it lists any, stay on your current oasgen-provider version until one
+with the fix is out. Renaming is not a way out: a new release name means new RestDefinitions.
+
 1. `helm upgrade` `oasgen-provider-crds` to 1.24.0.
 2. `helm upgrade` `oasgen-provider` to 1.24.0.
 3. `helm upgrade` the chart and the config chart to 0.35.0.
@@ -714,6 +729,18 @@ Chart 0.34.0 pins oasgen-provider 1.22.0. It changes no RestDefinition, and both
 chart also installs on 1.21.0 (source-read), which keeps the old rotation detection.
 
 **Do not change referenced Secrets while you upgrade** (see "One change can be missed" below).
+
+**Check the RestDefinition names before you upgrade.** With oasgen-provider 1.22.0 to 1.25.0, a RestDefinition whose
+name is longer than 52 characters does not become `Ready` ([the limit](../chart/README.md#keep-the-name-short)). This
+lists the ones in the cluster. It changes nothing, and needs `jq`:
+
+```sh
+kubectl get restdefinitions.ogen.krateo.io -A -o json |
+  jq -r '.items[] | select((.metadata.name | length) > 52) | "\(.metadata.namespace)/\(.metadata.name)"'
+```
+
+It must run without an error and print nothing. If it lists any, stay on your current oasgen-provider version until one
+with the fix is out. Renaming is not a way out: a new release name means new RestDefinitions.
 
 1. `helm upgrade` `oasgen-provider-crds` to 1.22.0.
 2. `helm upgrade` `oasgen-provider` to 1.22.0.
@@ -820,10 +847,10 @@ Then, in this order:
 **The order matters.** Source-read: the 1.21.0 CRDs chart adds `omitUnchanged` to a verb of the RestDefinition CRD. A CRD that
 does not have the field drops it without an error. What helm does when chart 0.33.0 is installed against the older CRD
 was not measured, so do not count on an error. To check that the field arrived (the RestDefinition is named
-`<release>-teamproject`); the answer must be `["name"]`:
+`<release>-teamproject`; the command has the release name `ado`, so put yours); the answer must be `["name"]`:
 
 ```sh
-kubectl -n krateo-system get restdefinition azuredevops-provider-kog-teamproject \
+kubectl -n krateo-system get restdefinition ado-teamproject \
   -o jsonpath='{.spec.resource.verbsDescription[?(@.action=="update")].omitUnchanged}'
 ```
 

@@ -45,10 +45,27 @@ rds() {
 
 If you changed `resourceGroup`, put your value in `rds` and wherever this page says `azuredevops.krateo.io`.
 
+### Keep the name short
+
+With oasgen-provider 1.22.0 to 1.25.0, a RestDefinition whose name is longer than 52 characters never becomes Ready: it
+stays `Ready=False`, with a message that says `must be no more than 63 bytes` (measured with 1.24.0; 1.22.0 to 1.25.0
+have the same code). This chart names each one `<release name>-<kind in lower case>`, and the longest kind names take
+32 characters with the hyphen. So, with all 25 kinds:
+
+- With helm, the release name can have at most **20** characters. `ado`, used below, is within it.
+  `azuredevops-provider-kog` is not: the RestDefinitions of `ServiceEndpointServicePrincipal` and
+  `ServiceEndpointUsernamePassword` get names that are too long.
+- Through Krateo, the name of the provider composition can have at most **11** characters: the release name is that
+  name, a hyphen and 8 more characters.
+
+Choose the name before the first install. Do not rename an existing installation: a new release name means new
+RestDefinitions, which the chart refuses while the old ones exist. Upgrade with the name it was installed with
+(`helm list -n krateo-system` shows it).
+
 ### With helm
 
 ```sh
-helm install azuredevops-provider-kog oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog \
+helm install ado oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog \
   --version "$VERSION" --namespace krateo-system
 rds | wc -l
 ```
@@ -63,7 +80,7 @@ kubectl wait -n krateo-system --for=condition=Ready $(rds) --timeout=10m
 Then the config chart:
 
 ```sh
-helm install azuredevops-provider-kog-config oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
+helm install ado-config oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
   --version "$VERSION" --namespace krateo-system
 ```
 
@@ -201,11 +218,11 @@ RestDefinitions in `Terminating`, and the OpenAPI documents the controllers read
 
 2. Remove the config chart, then this chart.
 
-   - helm:
+   - helm, with the release names you installed with (`helm list -n krateo-system` shows them):
 
      ```sh
-     helm uninstall azuredevops-provider-kog-config -n krateo-system
-     helm uninstall azuredevops-provider-kog -n krateo-system
+     helm uninstall ado-config -n krateo-system
+     helm uninstall ado -n krateo-system
      ```
 
    - Krateo:
