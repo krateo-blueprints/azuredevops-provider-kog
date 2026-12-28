@@ -131,11 +131,11 @@ rdc:
 
 ```sh
 helm upgrade oasgen-provider oci://ghcr.io/krateo-platformops/charts/oasgen-provider \
-  --version 1.8.3 --namespace krateo-system -f values.yaml
+  --version 1.24.2 --namespace krateo-system -f values.yaml
 ```
 
-Without `-f` or `--reuse-values`, an upgrade drops earlier overrides, as with `rdc.env`. Changing
-`rdc.resources` changes the controller Deployments, so expect every generated controller to roll
+Use the version you run. With `-f` or `--set`, helm drops the values you set earlier and do not pass again; add
+`--reset-then-reuse-values` (helm 3.14 or later) to keep them. Changing `rdc.resources` changes the controller Deployments, so expect every generated controller to roll
 once. That rollout was **not measured** for this setting, and neither was running the controllers
 with these values: the soak ran them BestEffort.
 
