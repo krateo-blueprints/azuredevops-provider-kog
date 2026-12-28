@@ -713,7 +713,7 @@ also pass `--reset-then-reuse-values` (helm 3.14 or later).
      --version 0.36.0 --namespace krateo-system
    ```
 
-   Installed through Krateo ([TO MEASURE]), change the version in each `CompositionDefinition` instead:
+   Installed through Krateo, change the version in each `CompositionDefinition` instead:
 
    ```sh
    kubectl patch compositiondefinition azuredevops-provider-kog -n krateo-system --type=merge \
@@ -733,19 +733,31 @@ also pass `--reset-then-reuse-values` (helm 3.14 or later).
 What changes (source-read, 1.24.0 to 1.24.2): the labels of each controller's key Secret are shortened when they would
 pass 63 characters. The Secret's name does not change.
 
-Not measured with this chart:
+Measured with these steps (2026-12-29, kind, Kubernetes 1.36, core-provider 2.13.194 where Krateo installs, a stand-in for
+Azure DevOps, one run each):
 
-- upgrade from 1.21.0 or 1.24.0 with names of 52 characters or less: [TO MEASURE];
-- upgrade from 1.21.0 with a name over 52 characters: [TO MEASURE];
-- an installation already on 1.22.0 or 1.24.0 with a name over 52 characters becoming `Ready` again: [TO MEASURE];
-- coming from 1.25.0: [TO MEASURE].
+| From | Installed as | RestDefinitions Ready, before and after |
+|---|---|---|
+| 1.21.0, chart 0.33.1 | helm, `azuredevops-provider-kog` (two names over 52 characters) | 25 of 25, 25 of 25 |
+| 1.24.0, chart 0.35.0 | Krateo, `ado` | 25 of 25, 25 of 25 |
+| 1.24.0, chart 0.35.0 | Krateo, `azuredevops-provider-kog` (eight names over 52 characters) | 17 of 25, 25 of 25 |
+| 1.25.0, chart 0.35.0 | Krateo, `azuredevops-provider-kog` | 17 of 25, 25 of 25 |
+
+- No CRD, RestDefinition or controller ServiceAccount was replaced, and no pod restarted on its own.
+- In the last two rows steps 1 and 2 alone were enough: all 25 were `Ready` about 3 and a half minutes after step 1 began.
+- In the first two rows the config chart was installed too, with one object each of 24 kinds (not `GitPush`): no object or
+  Configuration was replaced, and every object was seen by its controller before, after, and after a change.
+- From 1.22.0: measured only with test definitions outside this chart. Those stuck with names of 53, 63 and 100 characters
+  became `Ready` with steps 1 and 2.
 
 #### Going back from 1.24.2
 
-- **To 1.24.0** ([TO MEASURE]). Do not go back if any RestDefinition name is longer than 52 characters: 1.24.0 stops
+- **To 1.24.0.** Do not go back if any RestDefinition name is longer than 52 characters: 1.24.0 stops
   updating those. Otherwise, in this order: the chart and the config chart to 0.35.0 (step 3 with that version), then
   `oasgen-provider` to 1.24.0, then `oasgen-provider-crds` (the commands of steps 2 and 1 with that version).
-- **To 1.21.0.** Follow [Going back to 1.21.0](#going-back-to-1210).
+  Measured through Krateo with `ado`: 25 of 25 `Ready`, nothing replaced.
+- **To 1.21.0.** Follow [Going back to 1.21.0](#going-back-to-1210). Measured with helm, from 1.24.2 with chart 0.36.0:
+  25 of 25 `Ready`, nothing replaced, also after the charts went back to 0.33.1.
 
 ### Upgrading oasgen-provider to 1.24.0
 
