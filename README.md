@@ -3,7 +3,7 @@
 ## What is this
 
 A Krateo **KOG** provider, built on
-[`oasgen-provider`](https://github.com/krateo-platformops/oasgen-provider) **1.24.0**. It exposes
+[`oasgen-provider`](https://github.com/krateo-platformops/oasgen-provider) **1.24.2**. It exposes
 Azure DevOps REST resources (projects, Git repositories, pipelines, permissions, service
 connections, environments, artifact feeds, groups and memberships) as Kubernetes kinds under
 `azuredevops.krateo.io`. It works with Azure DevOps Services (the cloud service) only, not with
@@ -28,8 +28,8 @@ helm install ado oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog
   --namespace krateo-system
 ```
 
-`ado` is the release name. Keep it short: with oasgen-provider 1.22.0 to 1.25.0 a name over 20 characters leaves kinds
-not Ready ([the limit](chart/README.md#keep-the-name-short)). Keep the name of an existing installation.
+`ado` is the release name. Keep it short: with oasgen-provider 1.22.0 to 1.25.0, except 1.24.2, a name over 20 characters
+leaves kinds not Ready ([the limit](chart/README.md#keep-the-name-short)). Keep the name of an existing installation.
 
 This chart is **mutually exclusive** with the classic provider (same API group). See
 [docs/usage.md](docs/usage.md) for migration.
@@ -44,7 +44,7 @@ See [docs/configuration.md](docs/configuration.md).
 ## Examples
 
 - [examples/dev-cluster](examples/dev-cluster/README.md): local kind cluster with
-  oasgen-provider 1.24.0 and the Azure DevOps PAT Secret.
+  oasgen-provider 1.24.2 and the Azure DevOps PAT Secret.
 - [examples/repository-pipeline](examples/repository-pipeline/README.md): repository, initial
   push, YAML pipeline and pipeline permission, the flow verified live.
 
@@ -64,7 +64,7 @@ See [docs/configuration.md](docs/configuration.md).
 
 OpenAPI documents are generated, never hand-edited: `hack/fetch-specs.py hack/oas-recipes .specs`
 then `hack/trim-oas.py .specs hack/oas-recipes/<kind>.yaml chart/assets/<kind>.yaml`. CI checks
-freshness and runs `hack/render-check.py` against oasgen-render from the oasgen-provider 1.24.0
+freshness and runs `hack/render-check.py` against oasgen-render from the oasgen-provider 1.24.2
 image. `helm template` against a substituted copy (the `CHART_VERSION` placeholder fails
 `helm lint`). Live tests run on [examples/dev-cluster](examples/dev-cluster/README.md) against a
 dedicated, throwaway Azure DevOps organisation. Release: push an annotated `X.Y.Z` tag on `main`
