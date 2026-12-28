@@ -58,6 +58,20 @@ have the same code). This chart names each one `<release name>-<kind in lower ca
 - Through Krateo, the name of the provider composition can have at most **11** characters: the release name is that
   name, a hyphen and 8 more characters.
 
+Measured with chart 0.35.0 on oasgen-provider 1.24.0, all 25 kinds, one install each:
+
+| Installed with | Name | RestDefinitions Ready |
+|---|---|---|
+| helm | 20 characters | 25 of 25 |
+| helm | 21 characters | 23 of 25 |
+| helm | `azuredevops-provider-kog` (24) | 23 of 25 |
+| Krateo | `ado` | 25 of 25 |
+| Krateo | 11 characters | 25 of 25 |
+| Krateo | 12 characters | 23 of 25 |
+| Krateo | `azuredevops-provider-kog` (24) | 17 of 25 |
+
+A kind that is not Ready after a new install has no controller, so nothing handles its resources.
+
 Choose the name before the first install. Do not rename an existing installation: a new release name means new
 RestDefinitions, which the chart refuses while the old ones exist. Upgrade with the name it was installed with
 (`helm list -n krateo-system` shows it).
