@@ -686,9 +686,49 @@ kubectl get restdefinitions.ogen.krateo.io -A -o json |
 
 It must run without an error and print nothing. If it lists any, those kinds will not deploy on 1.24.2 either.
 
-1. `helm upgrade` `oasgen-provider-crds` to 1.24.2.
-2. `helm upgrade` `oasgen-provider` to 1.24.2.
-3. `helm upgrade` the chart and the config chart to 0.36.0.
+Steps 1 and 2 upgrade oasgen-provider. `helm list -A` shows your release names and namespaces; put yours if they differ.
+Without `-f` or `--set`, `helm upgrade` keeps the values you set before. If you pass any, the others are dropped unless you
+also pass `--reset-then-reuse-values` (helm 3.14 or later).
+
+1. The CRDs:
+
+   ```sh
+   helm upgrade oasgen-provider-crds oci://ghcr.io/krateo-platformops/charts/oasgen-provider-crds \
+     --version 1.24.2 --namespace krateo-system
+   ```
+
+2. The provider:
+
+   ```sh
+   helm upgrade oasgen-provider oci://ghcr.io/krateo-platformops/charts/oasgen-provider \
+     --version 1.24.2 --namespace krateo-system
+   ```
+
+3. The chart, then the config chart. Installed with helm:
+
+   ```sh
+   helm upgrade ado oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog \
+     --version 0.36.0 --namespace krateo-system
+   helm upgrade ado-config oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
+     --version 0.36.0 --namespace krateo-system
+   ```
+
+   Installed through Krateo ([TO MEASURE]), change the version in each `CompositionDefinition` instead:
+
+   ```sh
+   kubectl patch compositiondefinition azuredevops-provider-kog -n krateo-system --type=merge \
+     -p '{"spec":{"chart":{"version":"0.36.0"}}}'
+   ```
+
+   It is through when `helm list -n krateo-system` shows chart `azuredevops-provider-kog-0.36.0` as `deployed` and
+   `kubectl get restdefinitions -n krateo-system` shows every one `Ready`. Only then:
+
+   ```sh
+   kubectl patch compositiondefinition azuredevops-provider-kog-config -n krateo-system --type=merge \
+     -p '{"spec":{"chart":{"version":"0.36.0"}}}'
+   ```
+
+   It is through when `helm list -n krateo-system` shows chart `azuredevops-provider-kog-config-0.36.0` as `deployed`.
 
 What changes (source-read, 1.24.0 to 1.24.2): the labels of each controller's key Secret are shortened when they would
 pass 63 characters. The Secret's name does not change.
@@ -699,6 +739,13 @@ Not measured with this chart:
 - upgrade from 1.21.0 with a name over 52 characters: [TO MEASURE];
 - an installation already on 1.22.0 or 1.24.0 with a name over 52 characters becoming `Ready` again: [TO MEASURE];
 - coming from 1.25.0: [TO MEASURE].
+
+#### Going back from 1.24.2
+
+- **To 1.24.0** ([TO MEASURE]). Do not go back if any RestDefinition name is longer than 52 characters: 1.24.0 stops
+  updating those. Otherwise, in this order: the chart and the config chart to 0.35.0 (step 3 with that version), then
+  `oasgen-provider` to 1.24.0, then `oasgen-provider-crds` (the commands of steps 2 and 1 with that version).
+- **To 1.21.0.** Follow [Going back to 1.21.0](#going-back-to-1210).
 
 ### Upgrading oasgen-provider to 1.24.0
 
@@ -848,7 +895,8 @@ The order matters:
 1. Stop the provider (scale it to 0). If it runs, it starts the controllers again.
 2. Stop the generated controllers (`kubectl scale deploy --replicas=0`; they carry the label `ogen.krateo.io/api-group`).
 3. Run the script without `--apply` (dry run), then with `--apply`. If it exits non-zero, do not continue.
-4. Install 1.21.0. Chart 0.34.0 can stay: its floor is `>= 1.21.0`.
+4. Install 1.21.0: **`oasgen-provider` first, then `oasgen-provider-crds`**. The chart can stay (0.34.0 or later): its floor
+   is `>= 1.21.0`.
 5. Check that the provider and the controllers are running again.
 
 The key Secrets are then unused and can be deleted.
