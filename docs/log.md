@@ -11,6 +11,16 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-28 — oasgen-provider 1.24.2 (chart 0.36.0)
+
+- Pinned oasgen-provider 1.24.2, from 1.24.0. No RestDefinition changes; the floors stay `>= 1.21.0`. 1.24.1 must not be
+  installed: its charts run 1.25.0's images.
+- 1.24.2 repairs RestDefinition names over 52 characters (upstream release notes); with this chart [TO MEASURE]. The
+  documented name stays `ado`, because the floors allow versions without the repair.
+- A name of exactly 62 characters still does not deploy ([which names](../chart/README.md#a-name-of-exactly-62-characters)).
+- Measured with chart 0.36.0 on 1.24.2: [TO MEASURE].
+- See [usage](./usage.md#upgrading-oasgen-provider-to-1242).
+
 ## 2026-12-28 — docs: install with a short release name
 
 - With oasgen-provider 1.22.0 to 1.25.0 a RestDefinition name over 52 characters never becomes Ready (measured with

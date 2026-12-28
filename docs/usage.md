@@ -1,7 +1,7 @@
 ---
 type: Usage
 title: azuredevops-provider-kog — usage
-description: How to install azuredevops-provider-kog on a cluster running oasgen-provider 1.24.0, provide the Azure DevOps PAT, know what the controller logs unredacted, and migrate from the unmigrated classic provider or legacy KOG chart.
+description: How to install azuredevops-provider-kog on a cluster running oasgen-provider 1.24.2, provide the Azure DevOps PAT, know what the controller logs unredacted, and migrate from the unmigrated classic provider or legacy KOG chart.
 resource: oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog
 tags: [krateo, kog, usage, install, migration]
 timestamp: 2026-11-07T00:00:00Z
@@ -11,8 +11,8 @@ timestamp: 2026-11-07T00:00:00Z
 
 ## Prerequisites
 
-- Kubernetes **>= 1.36** (required by the oasgen-provider 1.24.0 chart).
-- oasgen-provider **1.21.0** or later. Chart 0.35.0 pins 1.24.0; the floor is `>= 1.21.0` (chart 0.32.0 is the last one with the floor `>= 1.16.0`). Install the `oasgen-provider-crds` chart, then `oasgen-provider`, then this chart. Before upgrading, read [Upgrading oasgen-provider to 1.24.0](#upgrading-oasgen-provider-to-1240), and the sections of the versions you skip.
+- Kubernetes **>= 1.36** (required by the oasgen-provider 1.24.2 chart).
+- oasgen-provider **1.21.0** or later. Chart 0.36.0 pins 1.24.2; the floor is `>= 1.21.0` (chart 0.32.0 is the last one with the floor `>= 1.16.0`). Install the `oasgen-provider-crds` chart, then `oasgen-provider`, then this chart. Before upgrading, read [Upgrading oasgen-provider to 1.24.2](#upgrading-oasgen-provider-to-1242), and the sections of the versions you skip.
   [examples/dev-cluster](../examples/dev-cluster/README.md) has the commands.
 - An organization on Azure DevOps Services, the cloud service (`dev.azure.com`). Self-hosted Azure DevOps Server is
   not supported.
@@ -22,11 +22,11 @@ timestamp: 2026-11-07T00:00:00Z
 
 ```sh
 helm install ado oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog \
-  --version 0.35.0 --namespace krateo-system
+  --version 0.36.0 --namespace krateo-system
 ```
 
-`ado` is the release name. Keep it short: with oasgen-provider 1.22.0 to 1.25.0 a name over 20 characters leaves kinds
-not Ready ([the limit](../chart/README.md#keep-the-name-short)). Keep the name of an existing installation.
+`ado` is the release name. Keep it short: with oasgen-provider 1.22.0 to 1.25.0, except 1.24.2, a name over 20 characters
+leaves kinds not Ready ([the limit](../chart/README.md#keep-the-name-short)). Keep the name of an existing installation.
 
 Both charts are also in the krateo-blueprints helm index (`operators` channel), with the same bytes.
 Each RestDefinition must report `READY=True` before its kind is served:
@@ -55,7 +55,7 @@ kubectl -n krateo-system create secret generic azuredevops-pat \
   --from-literal=username=kog --from-literal=token="$AZURE_DEVOPS_PAT"
 helm install ado-config \
   oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
-  --version 0.35.0 --namespace krateo-system
+  --version 0.36.0 --namespace krateo-system
 ```
 
 Use a PAT scoped to one organization: global PATs stop working on 2026-12-01.
@@ -187,7 +187,7 @@ kind in namespace and name order). Measured on 1.22.0: once the copy's OpenAPI C
 on 1.22.0, deleting an `Environment`, a `Queue` and a `Feed` of the first installation finished in 3 seconds, so the
 namespace order decides this.
 
-Update to oasgen-provider 1.24.0. Measured with the stuck copy in the first installation's namespace, in one sorting
+Update to oasgen-provider 1.24.2. Measured on 1.24.0, with the stuck copy in the first installation's namespace, in one sorting
 before it and in one sorting after it: the stuck RestDefinitions were gone within 21 seconds without help; no RBAC
 object, CRD or other object of the first installation was deleted or replaced.
 
@@ -667,11 +667,44 @@ pipeline with `pool: vmImage: ubuntu-latest` reached `completed`/`succeeded` on 
 Microsoft-hosted agent ran the job, and there was exactly one run. In a private project, Microsoft-hosted agents need a
 parallel job: without one, Azure DevOps fails the run with "No hosted parallelism has been purchased or granted".
 
+### Upgrading oasgen-provider to 1.24.2
+
+Chart 0.36.0 pins oasgen-provider 1.24.2. It changes no RestDefinition, and both charts' floors stay `>= 1.21.0`.
+
+**Never install 1.24.1**: its charts are stamped 1.24.1 and run 1.25.0's images
+([release notes](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.24.1)). If a RestDefinition name
+is longer than 52 characters, go to 1.24.2, not to 1.25.0, which does not have the repair.
+
+**Check the RestDefinition names before you upgrade.** This lists the ones of exactly 62 characters, which 1.24.2 does
+not repair ([the names that give it](../chart/README.md#a-name-of-exactly-62-characters)). It changes nothing, and needs
+`jq`:
+
+```sh
+kubectl get restdefinitions.ogen.krateo.io -A -o json |
+  jq -r '.items[] | select((.metadata.name | length) == 62) | "\(.metadata.namespace)/\(.metadata.name)"'
+```
+
+It must run without an error and print nothing. If it lists any, those kinds will not deploy on 1.24.2 either.
+
+1. `helm upgrade` `oasgen-provider-crds` to 1.24.2.
+2. `helm upgrade` `oasgen-provider` to 1.24.2.
+3. `helm upgrade` the chart and the config chart to 0.36.0.
+
+What changes (source-read, 1.24.0 to 1.24.2): the labels of each controller's key Secret are shortened when they would
+pass 63 characters. The Secret's name does not change.
+
+Not measured with this chart:
+
+- upgrade from 1.21.0 or 1.24.0 with names of 52 characters or less: [TO MEASURE];
+- upgrade from 1.21.0 with a name over 52 characters: [TO MEASURE];
+- an installation already on 1.22.0 or 1.24.0 with a name over 52 characters becoming `Ready` again: [TO MEASURE];
+- coming from 1.25.0: [TO MEASURE].
+
 ### Upgrading oasgen-provider to 1.24.0
 
 Chart 0.35.0 pins oasgen-provider 1.24.0. It changes no RestDefinition, and both charts' floors stay `>= 1.21.0`.
 
-**Check the RestDefinition names before you upgrade.** With oasgen-provider 1.22.0 to 1.25.0, a RestDefinition whose
+**Check the RestDefinition names before you upgrade.** With oasgen-provider 1.22.0 to 1.25.0, except 1.24.2, a RestDefinition whose
 name is longer than 52 characters does not become `Ready` ([the limit](../chart/README.md#keep-the-name-short)). This
 lists the ones in the cluster. It changes nothing, and needs `jq`:
 
@@ -680,8 +713,8 @@ kubectl get restdefinitions.ogen.krateo.io -A -o json |
   jq -r '.items[] | select((.metadata.name | length) > 52) | "\(.metadata.namespace)/\(.metadata.name)"'
 ```
 
-It must run without an error and print nothing. If it lists any, stay on your current oasgen-provider version until one
-with the fix is out. Renaming is not a way out: a new release name means new RestDefinitions.
+It must run without an error and print nothing. If it lists any, do not install this version: go to
+[1.24.2](#upgrading-oasgen-provider-to-1242) instead. Renaming is not a way out: a new release name means new RestDefinitions.
 
 1. `helm upgrade` `oasgen-provider-crds` to 1.24.0.
 2. `helm upgrade` `oasgen-provider` to 1.24.0.
@@ -730,7 +763,7 @@ chart also installs on 1.21.0 (source-read), which keeps the old rotation detect
 
 **Do not change referenced Secrets while you upgrade** (see "One change can be missed" below).
 
-**Check the RestDefinition names before you upgrade.** With oasgen-provider 1.22.0 to 1.25.0, a RestDefinition whose
+**Check the RestDefinition names before you upgrade.** With oasgen-provider 1.22.0 to 1.25.0, except 1.24.2, a RestDefinition whose
 name is longer than 52 characters does not become `Ready` ([the limit](../chart/README.md#keep-the-name-short)). This
 lists the ones in the cluster. It changes nothing, and needs `jq`:
 
@@ -739,8 +772,8 @@ kubectl get restdefinitions.ogen.krateo.io -A -o json |
   jq -r '.items[] | select((.metadata.name | length) > 52) | "\(.metadata.namespace)/\(.metadata.name)"'
 ```
 
-It must run without an error and print nothing. If it lists any, stay on your current oasgen-provider version until one
-with the fix is out. Renaming is not a way out: a new release name means new RestDefinitions.
+It must run without an error and print nothing. If it lists any, do not install this version: go to
+[1.24.2](#upgrading-oasgen-provider-to-1242) instead. Renaming is not a way out: a new release name means new RestDefinitions.
 
 1. `helm upgrade` `oasgen-provider-crds` to 1.22.0.
 2. `helm upgrade` `oasgen-provider` to 1.22.0.

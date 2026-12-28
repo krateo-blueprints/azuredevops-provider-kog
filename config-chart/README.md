@@ -23,7 +23,7 @@ kubectl -n krateo-system create secret generic azuredevops-pat \
 With helm, after the provider chart:
 
 ```sh
-VERSION=0.35.0
+VERSION=0.36.0
 helm install ado-config oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
   --version "$VERSION" --namespace krateo-system
 ```

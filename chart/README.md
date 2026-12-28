@@ -36,7 +36,7 @@ This chart first, the config chart second. Use one of the two ways.
 namespace. Define it in your shell; the steps below use it.
 
 ```sh
-VERSION=0.35.0
+VERSION=0.36.0
 rds() {
   kubectl get restdefinitions.ogen.krateo.io -n krateo-system \
     -o jsonpath='{range .items[?(@.spec.resourceGroup=="azuredevops.krateo.io")]}restdefinitions.ogen.krateo.io/{.metadata.name}{"\n"}{end}'
@@ -47,10 +47,19 @@ If you changed `resourceGroup`, put your value in `rds` and wherever this page s
 
 ### Keep the name short
 
-With oasgen-provider 1.22.0 to 1.25.0, a RestDefinition whose name is longer than 52 characters never becomes Ready: it
-stays `Ready=False`, with a message that says `must be no more than 63 bytes` (measured with 1.24.0; 1.22.0 to 1.25.0
-have the same code). This chart names each one `<release name>-<kind in lower case>`, and the longest kind names take
-32 characters with the hyphen. So, with all 25 kinds:
+A RestDefinition whose name is longer than 52 characters never becomes Ready on these oasgen-provider versions:
+
+- 1.22.0 to 1.24.0;
+- 1.24.1, which you must not install: its charts run 1.25.0's images;
+- 1.25.0.
+
+It stays `Ready=False`, with a message that says `must be no more than 63 bytes` (measured with 1.24.0; the others have
+the same code). oasgen-provider 1.24.2, which this chart version pins, repairs it
+([release notes](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.24.2)); with this chart that is
+[TO MEASURE]. The floor of this chart stays 1.21.0, so keep the name short unless you know the cluster runs 1.24.2.
+
+This chart names each RestDefinition `<release name>-<kind in lower case>`, and the longest kind names take 32
+characters with the hyphen. So, with all 25 kinds, on the versions listed above:
 
 - With helm, the release name can have at most **20** characters. `ado`, used below, is within it.
   `azuredevops-provider-kog` is not: the RestDefinitions of `ServiceEndpointServicePrincipal` and
@@ -71,6 +80,16 @@ Measured with chart 0.35.0 on oasgen-provider 1.24.0, all 25 kinds, one install 
 | Krateo | `azuredevops-provider-kog` (24) | 17 of 25 |
 
 A kind that is not Ready after a new install has no controller, so nothing handles its resources.
+
+#### A name of exactly 62 characters
+
+A RestDefinition whose name is exactly 62 characters does not deploy on any oasgen-provider from 1.18.0 on, 1.24.2
+included (measured on 1.18.0 and 1.24.0; on 1.24.2 [TO MEASURE]). With all 25 kinds, do not use:
+
+- with helm, a release name of 30, 35, 38, 40, 41, 43, 46, 47, 48, 49, 50, 52 or 53 characters;
+- through Krateo, a composition name of 21, 26, 29, 31, 32, 34, 37, 38, 39, 40, 41, 43 or 44 characters.
+
+`azuredevops-provider-kog` (24 characters) is none of these, with helm or through Krateo.
 
 Choose the name before the first install. Do not rename an existing installation: a new release name means new
 RestDefinitions, which the chart refuses while the old ones exist. Upgrade with the name it was installed with
