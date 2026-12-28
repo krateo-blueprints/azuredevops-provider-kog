@@ -48,7 +48,7 @@ refuses that placeholder, so install from a substituted copy:
 ```sh
 TMP=$(mktemp -d) && cp -R chart "$TMP/" \
   && sed -i.bak 's/^version: CHART_VERSION$/version: 0.0.0-dev/' "$TMP/chart/Chart.yaml"
-helm install azuredevops-provider-kog "$TMP/chart" --namespace krateo-system
+helm install ado "$TMP/chart" --namespace krateo-system
 kubectl get restdefinitions -n krateo-system -o wide
 ```
 

@@ -11,6 +11,20 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-28 — docs: install with a short release name
+
+- With oasgen-provider 1.22.0 to 1.25.0 a RestDefinition name over 52 characters never becomes Ready (measured with
+  1.24.0; 1.22.0 to 1.25.0 have the same code). The documented
+  helm command used the release name `azuredevops-provider-kog`, which is too long for two of the 25 kinds. It now uses
+  `ado`. With all 25 kinds: at most 20 characters with helm, 11 for a composition name through Krateo
+  ([the limit](../chart/README.md#keep-the-name-short)).
+- Measured with chart 0.35.0 on oasgen-provider 1.24.0: 25 of 25 Ready at both limits, 23 of 25 one character above
+  them. Through Krateo with the name `azuredevops-provider-kog`, 17 of 25.
+- Also measured, chart 0.33.1 installed with helm as `azuredevops-provider-kog`: oasgen-provider 1.21.0 to 1.24.0 left the
+  same two kinds not Ready, and going back to 1.21.0 made all 25 Ready again.
+- Do not rename an existing installation. The upgrade steps to 1.22.0 and 1.24.0 now check the names first.
+- No template changes.
+
 ## 2026-12-26 — oasgen-provider 1.24.0 (chart 0.35.0)
 
 - Pinned oasgen-provider 1.24.0, from 1.22.0. No RestDefinition changes; the floors stay `>= 1.21.0`. Go straight to

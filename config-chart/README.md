@@ -24,7 +24,7 @@ With helm, after the provider chart:
 
 ```sh
 VERSION=0.35.0
-helm install azuredevops-provider-kog-config oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
+helm install ado-config oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
   --version "$VERSION" --namespace krateo-system
 ```
 
@@ -60,7 +60,8 @@ with `configurationRef: {name: azuredevops, namespace: krateo-system}`.
 Remove this chart **after** your Azure DevOps resources are gone and **before** the provider chart.
 A resource deleted without its Configuration cannot reach Azure DevOps.
 
-- helm: `helm uninstall azuredevops-provider-kog-config -n krateo-system`
+- helm: `helm uninstall ado-config -n krateo-system` (use the release name you installed with; `helm list -n krateo-system`
+  shows it)
 - Krateo, with the names used in the provider chart's README:
 
   ```sh

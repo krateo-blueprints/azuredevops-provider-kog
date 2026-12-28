@@ -242,6 +242,8 @@ kube_deployment_status_replicas_available{namespace="krateo-system", deployment=
 # with: for: 10m
 ```
 
+`ado` in these patterns, and in `deploy/ado-<kind>-controller`, is the release name. Put yours if it differs.
+
 - **Planned rollouts and drains do not trip A1.** Across 10 controller rollouts and one node drain
   (11 windows) no restart count increased inside a window: the pods are replaced, not restarted.
   The same increase rule over the `restartCount` series did flag the planted crash-loop control pod
