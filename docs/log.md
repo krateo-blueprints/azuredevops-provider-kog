@@ -22,6 +22,13 @@ Curated history; release notes live in GitHub Releases.
   through Krateo; upgrades from 1.21.0, 1.24.0 and 1.25.0; the way back to 1.24.0 and 1.21.0. Installations stuck at 17 of
   25 on 1.24.0 and 1.25.0 recovered with the oasgen-provider upgrade alone. With a 30-character release name 23 of 25:
   two names of 62 characters.
+- Measured 2026-12-29 with the published charts against a real Azure DevOps organization (kind, Kubernetes 1.36,
+  core-provider 2.13.194):
+  - Fresh install of 0.36.0: 17 operations confirmed on TeamProject, GitRepository, GitPush, Pipeline, Environment and
+    PipelinePermission; a second installation refused; after removal, only what the README names differed in the cluster.
+  - 0.35.0 on 1.24.0, then 1.24.2, then 0.36.0, with 6 live objects: same uids and Azure DevOps ids, none added or
+    missing at Azure DevOps after the updates; changing and deleting the same objects afterwards worked.
+  - Not covered: the other 19 kinds, removal in a wrong order, an update under load.
 - See [usage](./usage.md#upgrading-oasgen-provider-to-1242).
 
 ## 2026-12-28 — docs: install with a short release name
