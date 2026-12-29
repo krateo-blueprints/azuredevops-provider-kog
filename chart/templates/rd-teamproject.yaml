@@ -6,7 +6,7 @@ metadata:
   namespace: {{ .Release.Namespace }}
 spec:
   oasPath: configmap://{{ .Release.Namespace }}/{{ .Release.Name }}-teamproject/teamproject.yaml
-  resourceGroup: {{ .Values.resourceGroup }}
+  resourceGroup: {{ .Values.resourceGroup | quote }}
   resource:
     kind: TeamProject
     # A project name is unique within an organization and known before creation.

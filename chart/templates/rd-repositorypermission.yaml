@@ -6,7 +6,7 @@ metadata:
   namespace: {{ .Release.Namespace }}
 spec:
   oasPath: configmap://{{ .Release.Namespace }}/{{ .Release.Name }}-repositorypermission/repositorypermission.yaml
-  resourceGroup: {{ .Values.resourceGroup }}
+  resourceGroup: {{ .Values.resourceGroup | quote }}
   resource:
     kind: RepositoryPermission
     # The entry IS the (token, identity) pair, both derived from spec fields, so get addresses it

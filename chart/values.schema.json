@@ -11,7 +11,9 @@
     "resourceGroup": {
       "type": "string",
       "default": "azuredevops.krateo.io",
-      "description": "API group of every generated CRD. Immutable per RestDefinition once applied."
+      "description": "API group of every generated CRD. Immutable per RestDefinition once applied.",
+      "maxLength": 253,
+      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
     },
     "checkExistingInstallation": {
       "type": "boolean",

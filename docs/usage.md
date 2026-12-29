@@ -12,7 +12,7 @@ timestamp: 2026-11-07T00:00:00Z
 ## Prerequisites
 
 - Kubernetes **>= 1.36** (required by the oasgen-provider 1.24.2 chart).
-- oasgen-provider **1.21.0** or later. Chart 0.36.0 pins 1.24.2; the floor is `>= 1.21.0` (chart 0.32.0 is the last one with the floor `>= 1.16.0`). Install the `oasgen-provider-crds` chart, then `oasgen-provider`, then this chart. Before upgrading, read [Upgrading oasgen-provider to 1.24.2](#upgrading-oasgen-provider-to-1242), and the sections of the versions you skip.
+- oasgen-provider **1.21.0** or later. Chart 0.36.1 pins 1.24.2, as 0.36.0 does; the floor is `>= 1.21.0` (chart 0.32.0 is the last one with the floor `>= 1.16.0`). Install the `oasgen-provider-crds` chart, then `oasgen-provider`, then this chart. Before upgrading, read [Upgrading oasgen-provider to 1.24.2](#upgrading-oasgen-provider-to-1242), and the sections of the versions you skip.
   [examples/dev-cluster](../examples/dev-cluster/README.md) has the commands.
 - An organization on Azure DevOps Services, the cloud service (`dev.azure.com`). Self-hosted Azure DevOps Server is
   not supported.
@@ -22,7 +22,7 @@ timestamp: 2026-11-07T00:00:00Z
 
 ```sh
 helm install ado oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog \
-  --version 0.36.0 --namespace krateo-system
+  --version 0.36.1 --namespace krateo-system
 ```
 
 `ado` is the release name. Keep it short: with oasgen-provider 1.22.0 to 1.25.0, except 1.24.2, a name over 20 characters
@@ -55,7 +55,7 @@ kubectl -n krateo-system create secret generic azuredevops-pat \
   --from-literal=username=kog --from-literal=token="$AZURE_DEVOPS_PAT"
 helm install ado-config \
   oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
-  --version 0.36.0 --namespace krateo-system
+  --version 0.36.1 --namespace krateo-system
 ```
 
 Use a PAT scoped to one organization: global PATs stop working on 2026-12-01.
@@ -669,7 +669,7 @@ parallel job: without one, Azure DevOps fails the run with "No hosted parallelis
 
 ### Upgrading oasgen-provider to 1.24.2
 
-Chart 0.36.0 pins oasgen-provider 1.24.2. It changes no RestDefinition, and both charts' floors stay `>= 1.21.0`.
+Charts 0.36.0 and 0.36.1 pin oasgen-provider 1.24.2. They change no RestDefinition, and both charts' floors stay `>= 1.21.0`.
 
 **Never install 1.24.1**: its charts are stamped 1.24.1 and run 1.25.0's images
 ([release notes](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.24.1)). If a RestDefinition name
@@ -708,27 +708,27 @@ also pass `--reset-then-reuse-values` (helm 3.14 or later).
 
    ```sh
    helm upgrade ado oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog \
-     --version 0.36.0 --namespace krateo-system
+     --version 0.36.1 --namespace krateo-system
    helm upgrade ado-config oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
-     --version 0.36.0 --namespace krateo-system
+     --version 0.36.1 --namespace krateo-system
    ```
 
    Installed through Krateo, change the version in each `CompositionDefinition` instead:
 
    ```sh
    kubectl patch compositiondefinition azuredevops-provider-kog -n krateo-system --type=merge \
-     -p '{"spec":{"chart":{"version":"0.36.0"}}}'
+     -p '{"spec":{"chart":{"version":"0.36.1"}}}'
    ```
 
-   It is through when `helm list -n krateo-system` shows chart `azuredevops-provider-kog-0.36.0` as `deployed` and
+   It is through when `helm list -n krateo-system` shows chart `azuredevops-provider-kog-0.36.1` as `deployed` and
    `kubectl get restdefinitions -n krateo-system` shows every one `Ready`. Only then:
 
    ```sh
    kubectl patch compositiondefinition azuredevops-provider-kog-config -n krateo-system --type=merge \
-     -p '{"spec":{"chart":{"version":"0.36.0"}}}'
+     -p '{"spec":{"chart":{"version":"0.36.1"}}}'
    ```
 
-   It is through when `helm list -n krateo-system` shows chart `azuredevops-provider-kog-config-0.36.0` as `deployed`.
+   It is through when `helm list -n krateo-system` shows chart `azuredevops-provider-kog-config-0.36.1` as `deployed`.
 
 What changes (source-read, 1.24.0 to 1.24.2): the labels of each controller's key Secret are shortened when they would
 pass 63 characters. The Secret's name does not change.

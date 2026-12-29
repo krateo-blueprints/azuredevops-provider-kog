@@ -10,23 +10,33 @@
     },
     "resourceGroup": {
       "type": "string",
-      "default": "azuredevops.krateo.io"
+      "default": "azuredevops.krateo.io",
+      "maxLength": 253,
+      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
     },
     "configurationName": {
       "type": "string",
-      "default": "azuredevops"
+      "default": "azuredevops",
+      "maxLength": 253,
+      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
     },
     "secretName": {
       "type": "string",
-      "default": "azuredevops-pat"
+      "default": "azuredevops-pat",
+      "maxLength": 253,
+      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
     },
     "usernameKey": {
       "type": "string",
-      "default": "username"
+      "default": "username",
+      "maxLength": 253,
+      "pattern": "^[-._a-zA-Z0-9]+$"
     },
     "tokenKey": {
       "type": "string",
-      "default": "token"
+      "default": "token",
+      "maxLength": 253,
+      "pattern": "^[-._a-zA-Z0-9]+$"
     },
     "kinds": {
       "type": "array",

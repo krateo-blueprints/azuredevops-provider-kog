@@ -36,7 +36,7 @@ This chart first, the config chart second. Use one of the two ways.
 namespace. Define it in your shell; the steps below use it.
 
 ```sh
-VERSION=0.36.0
+VERSION=0.36.1
 rds() {
   kubectl get restdefinitions.ogen.krateo.io -n krateo-system \
     -o jsonpath='{range .items[?(@.spec.resourceGroup=="azuredevops.krateo.io")]}restdefinitions.ogen.krateo.io/{.metadata.name}{"\n"}{end}'

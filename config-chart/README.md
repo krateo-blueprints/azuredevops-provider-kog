@@ -23,7 +23,7 @@ kubectl -n krateo-system create secret generic azuredevops-pat \
 With helm, after the provider chart:
 
 ```sh
-VERSION=0.36.0
+VERSION=0.36.1
 helm install ado-config oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
   --version "$VERSION" --namespace krateo-system
 ```
@@ -46,6 +46,8 @@ Configurations, which have no status for Krateo to judge, so this is its healthy
 | `usernameKey` | `username` | Key of the Secret holding the username. |
 | `tokenKey` | `token` | Key of the Secret holding the PAT. |
 | `kinds` | `[]` (all) | Kinds to configure. Must not name a kind the provider chart does not render. |
+
+Names are lower-case letters, digits, `-` and `.`; Secret keys are letters, digits, `-`, `_` and `.`. Anything else is refused.
 
 `global` is added by Krateo. Do not set it.
 
