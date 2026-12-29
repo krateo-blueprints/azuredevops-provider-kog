@@ -6,7 +6,7 @@ metadata:
   namespace: {{ .Release.Namespace }}
 spec:
   oasPath: configmap://{{ .Release.Namespace }}/{{ .Release.Name }}-checkrequiredtemplate/checkrequiredtemplate.yaml
-  resourceGroup: {{ .Values.resourceGroup }}
+  resourceGroup: {{ .Values.resourceGroup | quote }}
   resource:
     kind: CheckRequiredTemplate
     # Azure DevOps allows ONE Required template check per protected resource (a second is refused, measured),

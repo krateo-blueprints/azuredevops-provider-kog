@@ -6,7 +6,7 @@ metadata:
   namespace: {{ .Release.Namespace }}
 spec:
   oasPath: configmap://{{ .Release.Namespace }}/{{ .Release.Name }}-policystatus/policystatus.yaml
-  resourceGroup: {{ .Values.resourceGroup }}
+  resourceGroup: {{ .Values.resourceGroup | quote }}
   resource:
     kind: PolicyStatus
     # Azure DevOps allows ANY number of Status policies per branch, even with identical settings (measured),

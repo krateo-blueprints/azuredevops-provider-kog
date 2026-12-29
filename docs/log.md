@@ -11,6 +11,12 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-29 — text fields are checked and quoted (chart 0.36.1)
+
+- Every text value of both charts is written quoted, and `values.schema.json` checks it: names and the API group as
+  Kubernetes names, Secret keys as Secret keys. A Secret key or name that looks like a number now stays text.
+- With valid values the installed objects are the same as with 0.36.0.
+
 ## 2026-12-29 — oasgen-provider 1.24.2 (chart 0.36.0)
 
 - Pinned oasgen-provider 1.24.2, from 1.24.0. No RestDefinition changes; the floors stay `>= 1.21.0`. 1.24.1 must not be

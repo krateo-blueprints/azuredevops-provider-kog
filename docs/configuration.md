@@ -54,6 +54,8 @@ the same name and all pointing at one Secret, with the right `api-version` for e
 | `usernameKey` / `tokenKey` | `username` / `token` | Keys in that Secret. The username may be any non-empty value. |
 | `kinds` | `[]` (all) | Must not name a kind the provider chart does not render. |
 
+Names are lower-case letters, digits, `-` and `.`; Secret keys are letters, digits, `-`, `_` and `.`. Anything else is refused.
+
 | Kind | Verbs (each gets an `api-version`) | api-version |
 |---|---|---|
 | `GitRepository` | findby, create, get, update, delete | `7.1` |

@@ -33,22 +33,22 @@
 {{- range $kind := keys $kinds | sortAlpha }}
 {{- if or (not $.Values.kinds) (has $kind $.Values.kinds) }}
 ---
-apiVersion: {{ $.Values.resourceGroup }}/v1alpha1
+apiVersion: {{ printf "%s/v1alpha1" $.Values.resourceGroup | quote }}
 kind: {{ $kind }}Configuration
 metadata:
-  name: {{ $.Values.configurationName }}
+  name: {{ $.Values.configurationName | quote }}
   namespace: {{ $.Release.Namespace }}
 spec:
   authentication:
     basic:
       usernameRef:
-        name: {{ $.Values.secretName }}
+        name: {{ $.Values.secretName | quote }}
         namespace: {{ $.Release.Namespace }}
-        key: {{ $.Values.usernameKey }}
+        key: {{ $.Values.usernameKey | quote }}
       passwordRef:
-        name: {{ $.Values.secretName }}
+        name: {{ $.Values.secretName | quote }}
         namespace: {{ $.Release.Namespace }}
-        key: {{ $.Values.tokenKey }}
+        key: {{ $.Values.tokenKey | quote }}
   configuration:
     query:
       {{- range $verb, $v := index $kinds $kind }}

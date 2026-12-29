@@ -87,6 +87,16 @@ jobs:
       - uses: azure/setup-helm@v5
       - run: hack/test-once.sh
 
+  # Text fields are checked and quoted, in both charts.
+  text-fields:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
+      - run: hack/test-text-fields.sh
+
   # Renders every RestDefinition through oasgen-provider's own generator (oasgen-render) and fails
   # on generation errors, on verb query parameters leaking into a spec (fixing one later is a CRD
   # change on every live cluster, so this must hold before release), on kinds enum / template guard drift, and on
