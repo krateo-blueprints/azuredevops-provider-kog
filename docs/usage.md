@@ -65,13 +65,15 @@ Use a PAT scoped to one organization: global PATs stop working on 2027-01-27
 ### Signing in without a PAT
 
 From chart 0.37.0 the controllers can sign in with a Microsoft Entra access token of a service principal or managed
-identity, sent as `Authorization: Bearer`. The default stays a PAT. **Not measured yet:** no live result against Azure
-DevOps exists for this option; it will be recorded in the [log](./log.md).
+identity, sent as `Authorization: Bearer`. The default stays a PAT. Measured against Azure DevOps with `TeamProject` and
+`GitRepository`; the results are in the [log](./log.md).
 
 **The token lives about one hour, and nothing in this package renews it.** Something of yours must write a new token
-into the Secret before the old one expires, for example a scheduled job that signs in as the identity. When the token
-expires, calls to Azure DevOps fail until a new one is in the Secret. The controller reads the Secret again on every
-pass, so a new token needs no restart (source-read, oasgen-provider 1.24.2; not measured).
+into the Secret before the old one expires: [External Secrets](#renewing-the-token-with-external-secrets), or a scheduled
+job that signs in as the identity. With an invalid token calls to Azure DevOps fail until a valid one is in the Secret.
+The controller reads the Secret again on every pass, so a new token needs no restart. Measured: a repository that could
+not be created with an invalid token was created 135 s after the valid one was put back, with no pod restarted. A failing
+object is retried less and less often, so this can take longer.
 
 What to create, after
 [Microsoft's page](https://learn.microsoft.com/en-us/azure/devops/integrate/get-started/authentication/service-principal-managed-identity):
@@ -108,6 +110,66 @@ helm install ado-config \
 
 `usernameKey` is not used. Through Krateo, set `authentication: bearer` and `secretName: azuredevops-entra` in the `spec`
 of the config composition.
+
+#### Renewing the token with External Secrets
+
+[External Secrets](https://external-secrets.io) can fetch the token itself and renew it, with its
+[Webhook generator](https://external-secrets.io/latest/api/generator/webhook/). Put your tenant id into `url`:
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: entra-login
+  namespace: krateo-system
+  labels:
+    external-secrets.io/type: webhook   # without it the generator may not read this Secret
+stringData:
+  clientId: <client id of the app registration>
+  clientSecret: <its client secret>
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Webhook
+metadata:
+  name: azuredevops-token
+  namespace: krateo-system
+spec:
+  url: https://login.microsoftonline.com/<tenant id>/oauth2/v2.0/token
+  method: POST
+  headers:
+    Content-Type: application/x-www-form-urlencoded
+  body: >-
+    grant_type=client_credentials&client_id={{ .entra.clientId }}&client_secret={{ .entra.clientSecret | urlquery }}&scope=499b84ac-1321-427f-aa17-267ca6975798%2F.default
+  result:
+    jsonPath: $
+  secrets:
+    - name: entra
+      secretRef:
+        name: entra-login
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: azuredevops-entra
+  namespace: krateo-system
+spec:
+  refreshInterval: 20m
+  target:
+    name: azuredevops-entra
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Webhook
+          name: azuredevops-token
+```
+
+The token is in the key `access_token`, so install the config chart with `--set tokenKey=access_token` as well.
+
+Measured with External Secrets 3.0.0 and a refresh every minute: tokens were fetched and renewed, and the controllers used
+them. That test signed in with a signed assertion (`client_assertion`) instead of `client_secret`; the rest of the request
+was the same. The client secret expires on the date you chose in Entra: replace it in `entra-login` before that. The
+Webhook generator cannot sign assertions or use workload identity federation itself (source-read, 3.0.0).
 
 #### Switching an existing installation
 
