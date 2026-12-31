@@ -1,7 +1,7 @@
 ---
 type: Usage
 title: azuredevops-provider-kog — usage
-description: How to install azuredevops-provider-kog on a cluster running oasgen-provider 1.24.2, provide the Azure DevOps PAT, know what the controller logs unredacted, and migrate from the unmigrated classic provider or legacy KOG chart.
+description: How to install azuredevops-provider-kog on a cluster running oasgen-provider 1.24.2, provide the Azure DevOps PAT or a Microsoft Entra token, know what the controller logs unredacted, and migrate from the unmigrated classic provider or legacy KOG chart.
 resource: oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog
 tags: [krateo, kog, usage, install, migration]
 timestamp: 2026-11-07T00:00:00Z
@@ -12,17 +12,18 @@ timestamp: 2026-11-07T00:00:00Z
 ## Prerequisites
 
 - Kubernetes **>= 1.36** (required by the oasgen-provider 1.24.2 chart).
-- oasgen-provider **1.21.0** or later. Chart 0.36.1 pins 1.24.2, as 0.36.0 does; the floor is `>= 1.21.0` (chart 0.32.0 is the last one with the floor `>= 1.16.0`). Install the `oasgen-provider-crds` chart, then `oasgen-provider`, then this chart. Before upgrading, read [Upgrading oasgen-provider to 1.24.2](#upgrading-oasgen-provider-to-1242), and the sections of the versions you skip.
+- oasgen-provider **1.21.0** or later. Chart 0.37.0 pins 1.24.2, as 0.36.0 and 0.36.1 do; the floor is `>= 1.21.0` (chart 0.32.0 is the last one with the floor `>= 1.16.0`). Install the `oasgen-provider-crds` chart, then `oasgen-provider`, then this chart. Before upgrading, read [Upgrading oasgen-provider to 1.24.2](#upgrading-oasgen-provider-to-1242), and the sections of the versions you skip.
   [examples/dev-cluster](../examples/dev-cluster/README.md) has the commands.
 - An organization on Azure DevOps Services, the cloud service (`dev.azure.com`). Self-hosted Azure DevOps Server is
   not supported.
-- An Azure DevOps PAT in a Secret. The PAT goes in the Configuration's basic-auth `password`.
+- An Azure DevOps PAT in a Secret. The PAT goes in the Configuration's basic-auth `password`. Or, from chart 0.37.0, a
+  Microsoft Entra access token: [Signing in without a PAT](#signing-in-without-a-pat).
 
 ## Install
 
 ```sh
 helm install ado oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog \
-  --version 0.36.1 --namespace krateo-system
+  --version 0.37.0 --namespace krateo-system
 ```
 
 `ado` is the release name. Keep it short: with oasgen-provider 1.22.0 to 1.25.0, except 1.24.2, a name over 20 characters
@@ -55,10 +56,158 @@ kubectl -n krateo-system create secret generic azuredevops-pat \
   --from-literal=username=kog --from-literal=token="$AZURE_DEVOPS_PAT"
 helm install ado-config \
   oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
-  --version 0.36.1 --namespace krateo-system
+  --version 0.37.0 --namespace krateo-system
 ```
 
-Use a PAT scoped to one organization: global PATs stop working on 2026-12-01.
+Use a PAT scoped to one organization: global PATs stop working on 2027-01-27
+([Microsoft, December 2026](https://devblogs.microsoft.com/devops/reduce-pat-usage-in-azure-devops-2026-refresh/)).
+
+### Signing in without a PAT
+
+From chart 0.37.0 the controllers can sign in with a Microsoft Entra access token of a service principal or managed
+identity, sent as `Authorization: Bearer`. The default stays a PAT. Measured against Azure DevOps with `TeamProject` and
+`GitRepository`; the results are in the [log](./log.md).
+
+**The token lives about one hour, and nothing in this package renews it.** Something of yours must write a new token
+into the Secret before the old one expires: [External Secrets](#renewing-the-token-with-external-secrets), or a scheduled
+job that signs in as the identity. With an invalid token calls to Azure DevOps fail until a valid one is in the Secret.
+The controller reads the Secret again on every pass, so a new token needs no restart. Measured: a repository that could
+not be created with an invalid token was created 135 s after the valid one was put back, with no pod restarted. A failing
+object is retried less and less often, so this can take longer.
+
+What to create, after
+[Microsoft's page](https://learn.microsoft.com/en-us/azure/devops/integrate/get-started/authentication/service-principal-managed-identity):
+
+1. In the Microsoft Entra tenant your Azure DevOps organization is connected to: an app registration, which creates a
+   service principal, or a managed identity for a workload that runs on Azure. For a service principal prefer a
+   federated credential or a certificate over a client secret.
+2. In Azure DevOps, **Organization settings > Users > Add users**: add the identity by its display name. Being in an
+   Entra group is not enough. If you add it by id, use the **Object ID** under **Enterprise applications**, not the one
+   under **App registrations**.
+3. The access level **Basic** or higher if you manage repositories: **Stakeholder** does not include Azure Repos.
+   Every organization where the identity has a paid level uses a license.
+4. The projects, groups and permissions it needs, and no more. Entra application permissions have no effect here. With only
+   the organization right **Create new projects** an identity can manage the projects it creates, with one exception
+   measured: it is not an administrator of all environments there. So a `PipelinePermission` with
+   `allPipelines: {authorized: true}` on an environment is refused (HTTP 401). Name the pipelines instead
+   (`pipelines: [{id: 12, authorized: true}]`), or make it **Administrator** under **Pipelines > Environments > Security**.
+
+Then a Secret with one key. `499b84ac-1321-427f-aa17-267ca6975798` is the Azure DevOps resource, the same for everybody
+([Microsoft's page](https://learn.microsoft.com/en-us/azure/devops/cli/entra-tokens)). Signed in to the Azure CLI as the
+identity (`az login --service-principal` or `az login --identity`):
+
+```sh
+kubectl -n krateo-system create secret generic azuredevops-entra \
+  --from-literal=token="$(az account get-access-token \
+    --resource 499b84ac-1321-427f-aa17-267ca6975798 --query accessToken -o tsv)" \
+  --dry-run=client -o yaml | kubectl apply -f -
+```
+
+The same command renews the token. For a new installation, install the config chart with:
+
+```sh
+helm install ado-config \
+  oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
+  --version 0.37.0 --namespace krateo-system \
+  --set authentication=bearer --set secretName=azuredevops-entra
+```
+
+`usernameKey` is not used. Through Krateo, set `authentication: bearer` and `secretName: azuredevops-entra` in the `spec`
+of the config composition.
+
+#### Renewing the token with External Secrets
+
+[External Secrets](https://external-secrets.io) can fetch the token itself and renew it, with its
+[Webhook generator](https://external-secrets.io/latest/api/generator/webhook/). Put your tenant id into `url`:
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: entra-login
+  namespace: krateo-system
+  labels:
+    external-secrets.io/type: webhook   # without it the generator may not read this Secret
+stringData:
+  clientId: <client id of the app registration>
+  clientSecret: <its client secret>
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Webhook
+metadata:
+  name: azuredevops-token
+  namespace: krateo-system
+spec:
+  url: https://login.microsoftonline.com/<tenant id>/oauth2/v2.0/token
+  method: POST
+  headers:
+    Content-Type: application/x-www-form-urlencoded
+  body: >-
+    grant_type=client_credentials&client_id={{ .entra.clientId }}&client_secret={{ .entra.clientSecret | urlquery }}&scope=499b84ac-1321-427f-aa17-267ca6975798%2F.default
+  result:
+    jsonPath: $
+  secrets:
+    - name: entra
+      secretRef:
+        name: entra-login
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: azuredevops-entra
+  namespace: krateo-system
+spec:
+  refreshInterval: 20m
+  target:
+    name: azuredevops-entra
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Webhook
+          name: azuredevops-token
+```
+
+The token is in the key `access_token`, so install the config chart with `--set tokenKey=access_token` as well.
+
+Measured with External Secrets 3.0.0 and a refresh every minute: tokens were fetched and renewed, and the controllers used
+them. That test signed in with a signed assertion (`client_assertion`) instead of `client_secret`; the rest of the request
+was the same. The client secret expires on the date you chose in Entra: replace it in `entra-login` before that. The
+Webhook generator cannot sign assertions or use workload identity federation itself (source-read, 3.0.0).
+
+#### Switching an existing installation
+
+The order matters: the Configuration CRDs accept `bearer` only after the provider chart 0.37.0 is processed.
+
+1. Upgrade the provider chart to 0.37.0 ([step 3 of the upgrade](#upgrading-oasgen-provider-to-1242)) and wait until every
+   RestDefinition is `Ready`.
+2. Check that every Configuration CRD has the new method, because `Ready` can still be the state from before the upgrade.
+   This changes nothing, needs `jq`, and must run without an error and print nothing. If it lists a CRD, wait and repeat.
+   Put your value if you changed `resourceGroup`:
+
+   ```sh
+   kubectl get crd -o json | jq -r '.items[]
+     | select(.spec.group == "azuredevops.krateo.io" and (.spec.names.kind | endswith("Configuration")))
+     | select(any(.spec.versions[]; .schema.openAPIV3Schema.properties.spec.properties.authentication.properties.bearer == null))
+     | .metadata.name'
+   ```
+
+3. Create the Secret `azuredevops-entra` as above, and start what renews it.
+4. Upgrade the config chart. Without `--reset-then-reuse-values` (helm 3.14 or later) helm drops the values you set before:
+
+   ```sh
+   helm upgrade ado-config oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
+     --version 0.37.0 --namespace krateo-system --reset-then-reuse-values \
+     --set authentication=bearer --set secretName=azuredevops-entra
+   ```
+
+   Through Krateo, change the version in its `CompositionDefinition`, then set the two values in the composition.
+
+Keep the PAT Secret until your resources are `Ready` with the new sign-in. To go back, set `authentication=basic` and the
+old `secretName`.
+
+The identity is another user than the owner of the PAT: it needs its own rights on every project you manage, and Azure
+DevOps records it as the author of what it changes.
 
 ### Running it in production
 
@@ -68,7 +217,7 @@ every `Ready` reason. This page keeps the measured behaviour it links to.
 ### What the controller logs
 
 Request bodies are redacted: a value a `secretRef` resolves (the ServiceEndpoint kinds' secret
-parameter) never appears in a logged request, and the PAT travels in the `Authorization` header,
+parameter) never appears in a logged request, and the PAT or Entra token travels in the `Authorization` header,
 which is redacted by name. Since oasgen-provider 0.57.0 (oasgen-provider#570), the two paths that
 were not redacted are: the error-body snippet every failed call logs at INFO (#567), and the
 response bodies `krateo.io/connector-verbose: "true"` dumps (#566). This chart did not measure
@@ -669,7 +818,7 @@ parallel job: without one, Azure DevOps fails the run with "No hosted parallelis
 
 ### Upgrading oasgen-provider to 1.24.2
 
-Charts 0.36.0 and 0.36.1 pin oasgen-provider 1.24.2. They change no RestDefinition, and both charts' floors stay `>= 1.21.0`.
+Charts 0.36.0 to 0.37.0 pin oasgen-provider 1.24.2. They change no RestDefinition, and both charts' floors stay `>= 1.21.0`.
 
 **Never install 1.24.1**: its charts are stamped 1.24.1 and run 1.25.0's images
 ([release notes](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.24.1)). If a RestDefinition name
@@ -708,27 +857,27 @@ also pass `--reset-then-reuse-values` (helm 3.14 or later).
 
    ```sh
    helm upgrade ado oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog \
-     --version 0.36.1 --namespace krateo-system
+     --version 0.37.0 --namespace krateo-system
    helm upgrade ado-config oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
-     --version 0.36.1 --namespace krateo-system
+     --version 0.37.0 --namespace krateo-system
    ```
 
    Installed through Krateo, change the version in each `CompositionDefinition` instead:
 
    ```sh
    kubectl patch compositiondefinition azuredevops-provider-kog -n krateo-system --type=merge \
-     -p '{"spec":{"chart":{"version":"0.36.1"}}}'
+     -p '{"spec":{"chart":{"version":"0.37.0"}}}'
    ```
 
-   It is through when `helm list -n krateo-system` shows chart `azuredevops-provider-kog-0.36.1` as `deployed` and
+   It is through when `helm list -n krateo-system` shows chart `azuredevops-provider-kog-0.37.0` as `deployed` and
    `kubectl get restdefinitions -n krateo-system` shows every one `Ready`. Only then:
 
    ```sh
    kubectl patch compositiondefinition azuredevops-provider-kog-config -n krateo-system --type=merge \
-     -p '{"spec":{"chart":{"version":"0.36.1"}}}'
+     -p '{"spec":{"chart":{"version":"0.37.0"}}}'
    ```
 
-   It is through when `helm list -n krateo-system` shows chart `azuredevops-provider-kog-config-0.36.1` as `deployed`.
+   It is through when `helm list -n krateo-system` shows chart `azuredevops-provider-kog-config-0.37.0` as `deployed`.
 
 What changes (source-read, 1.24.0 to 1.24.2): the labels of each controller's key Secret are shortened when they would
 pass 63 characters. The Secret's name does not change.

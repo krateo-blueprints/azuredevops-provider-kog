@@ -50,7 +50,8 @@ addresses the project.
 ## Conventions every kind follows
 
 - **Project:** `spec.project` is the `{project}` path parameter (name or id), never a body object.
-- **Auth:** basic auth with a PAT (in `password`), declared as an OAS `securityScheme`.
+- **Auth:** basic auth with a PAT (in `password`), or from 0.37.0 a Microsoft Entra access token as Bearer. Each is
+  declared as an OAS `securityScheme`.
 - **`api-version`:** a `configurationFields` entry, so it lives in the Configuration.
 - **Lists:** ADO wraps collections as `{count, value: [...]}`, so `findby` declares `itemsPath: value`.
   Where ADO paginates, `findby` declares `continuationToken` pagination (query `continuationToken`,

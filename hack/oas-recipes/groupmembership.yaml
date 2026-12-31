@@ -8,8 +8,8 @@ info:
   title: Azure DevOps - Graph group memberships
 keep:
   '/{organization}/_apis/graph/memberships/{subjectDescriptor}/{containerDescriptor}': [put, get, delete]
-# HYGIENE (inert for oasgen-provider generation): see hack/trim-oas.py step 0.
-operationSecurity: accessToken
+# The sign-in methods, a PAT or a Microsoft Entra token: see hack/trim-oas.py step 0.
+operationSecurity: [accessToken, entraToken]
 patches:
   - op: set
     at: [paths, '/{organization}/_apis/graph/memberships/{subjectDescriptor}/{containerDescriptor}', put, responses]

@@ -5,7 +5,8 @@
 #   0.54.x loads OpenAPI 3 only (oasgen-provider#499). The conversion changes format, not content.
 # Deliberate departures from the source (see the recipe for each reason):
 #   x-ms-examples removed from every operation (relative refs to unshipped example files)
-#   operationSecurity: every operation declares accessToken (hygiene; inert for oasgen-provider)
+#   operationSecurity: every operation declares accessToken or entraToken (hygiene; inert for oasgen-provider)
+#   security scheme entraToken added (http bearer): the Configuration's bearer method
 #   set paths//{organization}/{project}/_apis/git/repositories/get/responses/200/schema
 #   set definitions/GitRepositoryUpdate
 #   set paths//{organization}/{project}/_apis/git/repositories/{repositoryId}/patch/parameters/1/schema
@@ -18,6 +19,7 @@ servers:
 - url: https://dev.azure.com
 security:
 - accessToken: []
+- entraToken: []
 paths:
   /{organization}/{project}/_apis/git/repositories:
     get:
@@ -30,6 +32,7 @@ paths:
       operationId: Repositories_List
       security:
       - accessToken: []
+      - entraToken: []
       parameters:
       - in: path
         name: organization
@@ -88,6 +91,7 @@ paths:
       operationId: Repositories_Create
       security:
       - accessToken: []
+      - entraToken: []
       requestBody:
         description: Specify the repo name, team project and/or parent repository. Team project information
           can be omitted from gitRepositoryToCreate if the request is project-scoped (i.e., includes project
@@ -136,6 +140,7 @@ paths:
       operationId: Repositories_Get Repository
       security:
       - accessToken: []
+      - entraToken: []
       parameters:
       - in: path
         name: organization
@@ -174,6 +179,7 @@ paths:
       operationId: Repositories_Update
       security:
       - accessToken: []
+      - entraToken: []
       requestBody:
         description: Specify a new repo name or a new default branch of the repository
         required: true
@@ -220,6 +226,7 @@ paths:
       operationId: Repositories_Delete
       security:
       - accessToken: []
+      - entraToken: []
       parameters:
       - in: path
         name: organization
@@ -461,3 +468,7 @@ components:
             vso.threads_full: Grants the ability to read and write to pull request comment threads.
           authorizationUrl: https://app.vssps.visualstudio.com/oauth2/authorize&response_type=Assertion
           tokenUrl: https://app.vssps.visualstudio.com/oauth2/token?client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer&grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer
+    entraToken:
+      type: http
+      scheme: bearer
+      description: Microsoft Entra access token of a service principal or managed identity.

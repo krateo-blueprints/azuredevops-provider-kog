@@ -5,7 +5,8 @@
 #   0.54.x loads OpenAPI 3 only (oasgen-provider#499). The conversion changes format, not content.
 # Deliberate departures from the source (see the recipe for each reason):
 #   x-ms-examples removed from every operation (relative refs to unshipped example files)
-#   operationSecurity: every operation declares accessToken (hygiene; inert for oasgen-provider)
+#   operationSecurity: every operation declares accessToken or entraToken (hygiene; inert for oasgen-provider)
+#   security scheme entraToken added (http bearer): the Configuration's bearer method
 openapi: 3.0.3
 info:
   title: Azure DevOps - Pipeline Permissions
@@ -14,6 +15,7 @@ servers:
 - url: https://dev.azure.com
 security:
 - accessToken: []
+- entraToken: []
 paths:
   /{organization}/{project}/_apis/pipelines/pipelinepermissions/{resourceType}/{resourceId}:
     get:
@@ -27,6 +29,7 @@ paths:
       operationId: Pipeline Permissions_Get
       security:
       - accessToken: []
+      - entraToken: []
       parameters:
       - in: path
         name: organization
@@ -71,6 +74,7 @@ paths:
       operationId: Pipeline Permissions_Update Pipeline Permisions For Resource
       security:
       - accessToken: []
+      - entraToken: []
       requestBody:
         required: true
         content:
@@ -247,3 +251,7 @@ components:
               files, service connection, and variable group'
           authorizationUrl: https://app.vssps.visualstudio.com/oauth2/authorize&response_type=Assertion
           tokenUrl: https://app.vssps.visualstudio.com/oauth2/token?client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer&grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer
+    entraToken:
+      type: http
+      scheme: bearer
+      description: Microsoft Entra access token of a service principal or managed identity.

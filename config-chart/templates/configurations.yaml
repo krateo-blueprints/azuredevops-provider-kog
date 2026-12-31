@@ -40,6 +40,15 @@ metadata:
   namespace: {{ $.Release.Namespace }}
 spec:
   authentication:
+    {{- /* Exactly one method: rest-dynamic-controller uses one of those present, in no fixed order. The default
+           covers `helm upgrade --reuse-values` from a version without this value. */}}
+    {{- if eq (default "basic" $.Values.authentication) "bearer" }}
+    bearer:
+      tokenRef:
+        name: {{ $.Values.secretName | quote }}
+        namespace: {{ $.Release.Namespace }}
+        key: {{ $.Values.tokenKey | quote }}
+    {{- else }}
     basic:
       usernameRef:
         name: {{ $.Values.secretName | quote }}
@@ -49,6 +58,7 @@ spec:
         name: {{ $.Values.secretName | quote }}
         namespace: {{ $.Release.Namespace }}
         key: {{ $.Values.tokenKey | quote }}
+    {{- end }}
   configuration:
     query:
       {{- range $verb, $v := index $kinds $kind }}

@@ -618,7 +618,7 @@ by row with the same files at tag 1.11.0, by `type` and `reason`. Both files are
   remedies: not measured.
 - **`AuthorizationDenied`** (also on `Synced`): Azure DevOps answered 403 and the response carried no
   retry signal; the controller stops issuing that verb. Per the source, the remedy is a credential or
-  policy change: check the PAT's scopes for the kind and rotate it. The reason names the verb; the
+  policy change: check the PAT's scopes for the kind and rotate it (with a Microsoft Entra token: the identity's permissions). The reason names the verb; the
   vendor's explanation is in the controller log, not the condition. A 401 is deliberately not in this
   family. **Not measured**: the soak saw no 403, and no run in these docs produced one.
 - **`CreateFailed`**, **`UpdateFailed`**: the verb was attempted and cannot succeed as declared; per

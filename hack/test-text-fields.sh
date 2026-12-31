@@ -41,6 +41,13 @@ config-chart|usernameKey|123|not a key
 config-chart|tokenKey|123|not a key
 CASES
 
+# With `bearer` the Secret reference is written as text too.
+out="$(helm template x "$tmp/config-chart" -n ns "${KUBE[@]}" --set-string authentication=bearer,secretName=123,tokenKey=456)"
+for want in 'name: "123"' 'key: "456"'; do
+  grep -qF "$want" <<<"$out" || fail "config-chart: authentication=bearer does not write $want"
+done
+echo "ok: config-chart authentication=bearer"
+
 # Control: without the schema the same invalid value is accepted, so it is the schema that refuses.
 rm "$tmp/config-chart/values.schema.json"
 render config-chart tokenKey "not a key" > /dev/null || fail "control: refused without the schema"

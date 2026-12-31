@@ -1,7 +1,7 @@
 ---
 type: Configuration
 title: azuredevops-provider-kog — configuration
-description: The azuredevops-provider-kog configuration surface — the chart values resourceGroup and kinds, and the per-kind Configuration (PAT plus api-version).
+description: The azuredevops-provider-kog configuration surface — the chart values resourceGroup and kinds, and the per-kind Configuration (PAT or Microsoft Entra token, plus api-version).
 resource: oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog
 tags: [krateo, kog, configuration]
 timestamp: 2026-11-07T00:00:00Z
@@ -41,6 +41,18 @@ spec:
       delete: {api-version: "7.1"}
 ```
 
+From chart 0.37.0 `authentication` can hold `bearer` instead of `basic`, for a Microsoft Entra access token
+([signing in without a PAT](./usage.md#signing-in-without-a-pat)):
+
+```yaml
+  authentication:
+    bearer:
+      tokenRef: {name: azuredevops-entra, namespace: krateo-system, key: token}
+```
+
+Declare exactly one of the two. With both, the controller uses either one, in no fixed order (source-read,
+oasgen-provider 1.24.2).
+
 ## The config chart
 
 `config-chart/` (`azuredevops-provider-kog-config`) renders every kind's Configuration, all with
@@ -50,8 +62,9 @@ the same name and all pointing at one Secret, with the right `api-version` for e
 |---|---|---|
 | `resourceGroup` | `azuredevops.krateo.io` | Must match the provider chart. |
 | `configurationName` | `azuredevops` | The name CRs reference in `spec.configurationRef.name`. |
+| `authentication` | `basic` | `basic` sends a PAT; `bearer` sends a Microsoft Entra access token. |
 | `secretName` | `azuredevops-pat` | Secret in the release namespace (not created by the chart). |
-| `usernameKey` / `tokenKey` | `username` / `token` | Keys in that Secret. The username may be any non-empty value. |
+| `usernameKey` / `tokenKey` | `username` / `token` | Keys in that Secret. The username may be any non-empty value, and is not read with `bearer`. |
 | `kinds` | `[]` (all) | Must not name a kind the provider chart does not render. |
 
 Names are lower-case letters, digits, `-` and `.`; Secret keys are letters, digits, `-`, `_` and `.`. Anything else is refused.

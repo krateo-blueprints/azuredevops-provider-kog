@@ -9,10 +9,18 @@ resourceGroup: azuredevops.krateo.io
 # The name every Configuration carries; CRs reference it via spec.configurationRef.name.
 configurationName: azuredevops
 
-# The Secret holding the PAT, in the release namespace. This chart does not create it.
+# How the controllers sign in to Azure DevOps:
+#   basic   a personal access token (PAT), sent as basic auth.
+#   bearer  a Microsoft Entra access token of a service principal or managed identity, sent as
+#           `Authorization: Bearer`. It lives about one hour and this chart does not renew it: something
+#           else must write a new one into the Secret before it expires (docs/usage.md). Needs
+#           azuredevops-provider-kog 0.37.0 or later, upgraded first.
+authentication: basic
+
+# The Secret holding the PAT or the Entra token, in the release namespace. This chart does not create it.
 secretName: azuredevops-pat
-# Azure DevOps authenticates on the PAT in the basic-auth password; the username may be any
-# non-empty value, so the Secret needs both keys.
+# Only for `basic`: Azure DevOps authenticates on the PAT in the basic-auth password; the username may
+# be any non-empty value, so the Secret needs both keys. `bearer` reads tokenKey only.
 usernameKey: username
 tokenKey: token
 

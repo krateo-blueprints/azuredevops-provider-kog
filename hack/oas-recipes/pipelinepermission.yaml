@@ -8,5 +8,5 @@ info:
   title: Azure DevOps - Pipeline Permissions
 keep:
   '/{organization}/{project}/_apis/pipelines/pipelinepermissions/{resourceType}/{resourceId}': [get, patch]
-# HYGIENE (inert for oasgen-provider generation): see hack/trim-oas.py step 0.
-operationSecurity: accessToken
+# The sign-in methods, a PAT or a Microsoft Entra token: see hack/trim-oas.py step 0.
+operationSecurity: [accessToken, entraToken]

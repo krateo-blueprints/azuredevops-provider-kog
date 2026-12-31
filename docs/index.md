@@ -51,7 +51,7 @@ The classic provider's `ConnectorConfig` has no equivalent. Each kind gets its o
 
 - `chart/`: the RestDefinitions (`templates/rd-<kind>.yaml`), the OpenAPI documents
   (`assets/<kind>.yaml`, as ConfigMaps) and `values.schema.json`. No Deployment or image.
-- `config-chart/`: one `<Kind>Configuration` per kind, all naming one PAT Secret.
+- `config-chart/`: one `<Kind>Configuration` per kind, all naming one Secret (a PAT or a Microsoft Entra token).
 - `hack/oas-recipes/`: one recipe per kind. Every `chart/assets/<kind>.yaml` is **generated**
   from Microsoft's archived spec by `hack/trim-oas.py` and never edited by hand.
 - `hack/`: the generator and the CI checks (`render-check.py` runs oasgen's own generator).
