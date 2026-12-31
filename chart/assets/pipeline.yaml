@@ -1236,9 +1236,10 @@ components:
           description: Deprecated - use Domain+PrincipalName instead
           type: string
     PipelineDefinition:
-      description: The request fields of a YAML pipeline definition. The full BuildDefinition also carries
+      description: 'The request fields of a YAML pipeline definition. The full BuildDefinition also carries
         designer-pipeline, retention, trigger and server-side fields that do not apply to a YAML pipeline
-        (whose triggers and pool live in its YAML file).
+        (whose triggers live in its YAML file). Its default queue is not in the file: it is a field of
+        the definition.'
       type: object
       required:
       - name
@@ -1281,6 +1282,16 @@ components:
             defaultBranch:
               type: string
               description: Branch builds default to, e.g. refs/heads/main.
+        queue:
+          type: object
+          description: The project's agent queue the pipeline uses by default (Project settings > Agent
+            pools), e.g. Azure Pipelines. Without it Azure DevOps refuses every run of the pipeline.
+          required:
+          - name
+          properties:
+            name:
+              type: string
+              description: Name of the agent queue in the project.
     PipelineDefinitionUpdate:
       description: The update body is the definition plus the id and revision it replaces.
       type: object

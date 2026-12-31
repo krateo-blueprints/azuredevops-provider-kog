@@ -11,6 +11,21 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2027-01-01 — Pipeline: the default queue (chart 0.38.0)
+
+- `Pipeline` has a new optional field `spec.queue.name`, the project's agent queue the pipeline uses by default
+  ([usage](./usage.md#the-default-queue-of-a-pipeline)). The oasgen-provider pin stays 1.24.2.
+- Measured 2027-01-01 against Azure DevOps Services, with direct calls and with chart 0.37.0:
+  - A pipeline created through `build/definitions` without `queue` has no default queue. Starting it is refused with
+    HTTP 400 `No pool was specified.`, also when its YAML names a pool or uses `pool: server`. So a `Pipeline` made by
+    the chart could not run, and a `Run` of it never became `Ready`.
+  - With `queue: {name: "Azure Pipelines"}` in the create body it runs. Adding the queue with a later PUT repairs an
+    existing pipeline.
+  - A PUT without `queue` removes the queue a pipeline had.
+  - A queue name that does not exist is refused with HTTP 400 `Agent pool <name> was not found.`
+  - The GET returns `queue.name`.
+- The live test of chart 0.38.0 itself is still to come.
+
 ## 2026-12-31 — sign in with a Microsoft Entra token (chart 0.37.0)
 
 - The config chart has a new value `authentication`: `basic` (default, a PAT) or `bearer`, a Microsoft Entra access token

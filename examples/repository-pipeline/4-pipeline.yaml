@@ -9,3 +9,5 @@ spec:
   path: '\examples'                  # Azure DevOps's own folder form; '\' is the root
   process: {type: 2, yamlFilename: azure-pipelines.yml}
   repository: {id: "${REPO_ID}", type: TfsGit, defaultBranch: refs/heads/main}
+  # The default queue. Without it Azure DevOps refuses every run of the pipeline.
+  queue: {name: Azure Pipelines}
