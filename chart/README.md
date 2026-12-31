@@ -28,6 +28,9 @@ kubectl -n krateo-system create secret generic azuredevops-pat \
   --from-literal=username=kog --from-literal=token="$AZURE_DEVOPS_PAT"
 ```
 
+Or a Microsoft Entra access token instead of a PAT, from 0.37.0:
+[signing in without a PAT](https://github.com/krateo-blueprints/azuredevops-provider-kog/blob/main/docs/usage.md#signing-in-without-a-pat).
+
 ## Install
 
 This chart first, the config chart second. Use one of the two ways.
@@ -36,7 +39,7 @@ This chart first, the config chart second. Use one of the two ways.
 namespace. Define it in your shell; the steps below use it.
 
 ```sh
-VERSION=0.36.1
+VERSION=0.37.0
 rds() {
   kubectl get restdefinitions.ogen.krateo.io -n krateo-system \
     -o jsonpath='{range .items[?(@.spec.resourceGroup=="azuredevops.krateo.io")]}restdefinitions.ogen.krateo.io/{.metadata.name}{"\n"}{end}'
@@ -308,7 +311,7 @@ Kept:
 - One Secret per kind, `<release>-<kind in lower case>-controller-digest-key` (oasgen-provider 1.22.0 or later). It
   holds a random key that the controller uses to notice a changed Secret value. It is not a credential, and it is safe to
   delete once the RestDefinition and all resources of its kind are gone.
-- Your PAT Secret.
+- Your PAT or token Secret.
 - Everything in Azure DevOps that you did not delete through a resource.
 
 To remove the first two, when nothing else uses the `azuredevops.krateo.io` group:

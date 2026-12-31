@@ -20,6 +20,12 @@
       "maxLength": 253,
       "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
     },
+    "authentication": {
+      "type": "string",
+      "default": "basic",
+      "enum": ["basic", "bearer"],
+      "description": "How the controllers sign in to Azure DevOps: basic sends a PAT, bearer a Microsoft Entra access token that something outside this chart renews in the Secret."
+    },
     "secretName": {
       "type": "string",
       "default": "azuredevops-pat",

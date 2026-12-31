@@ -5,7 +5,8 @@
 #   0.54.x loads OpenAPI 3 only (oasgen-provider#499). The conversion changes format, not content.
 # Deliberate departures from the source (see the recipe for each reason):
 #   x-ms-examples removed from every operation (relative refs to unshipped example files)
-#   operationSecurity: every operation declares accessToken (hygiene; inert for oasgen-provider)
+#   operationSecurity: every operation declares accessToken or entraToken (hygiene; inert for oasgen-provider)
+#   security scheme entraToken added (http bearer): the Configuration's bearer method
 #   set definitions/PullRequestCreate
 #   set definitions/PullRequestUpdate
 #   set paths//{organization}/{project}/_apis/git/repositories/{repositoryId}/pullrequests/post/parameters/1/schema
@@ -28,6 +29,7 @@ servers:
 - url: https://dev.azure.com
 security:
 - accessToken: []
+- entraToken: []
 paths:
   /{organization}/{project}/_apis/git/repositories/{repositoryId}/pullrequests:
     get:
@@ -43,6 +45,7 @@ paths:
       operationId: Pull Requests_Get Pull Requests
       security:
       - accessToken: []
+      - entraToken: []
       parameters:
       - in: path
         name: organization
@@ -217,6 +220,7 @@ paths:
       operationId: Pull Requests_Create
       security:
       - accessToken: []
+      - entraToken: []
       requestBody:
         description: The pull request to create.
         required: true
@@ -272,6 +276,7 @@ paths:
       operationId: Pull Requests_Get Pull Request
       security:
       - accessToken: []
+      - entraToken: []
       parameters:
       - in: path
         name: organization
@@ -356,6 +361,7 @@ paths:
       operationId: Pull Requests_Update
       security:
       - accessToken: []
+      - entraToken: []
       requestBody:
         description: The pull request content that should be updated.
         required: true
@@ -1321,3 +1327,7 @@ components:
             vso.threads_full: Grants the ability to read and write to pull request comment threads.
           authorizationUrl: https://app.vssps.visualstudio.com/oauth2/authorize&response_type=Assertion
           tokenUrl: https://app.vssps.visualstudio.com/oauth2/token?client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer&grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer
+    entraToken:
+      type: http
+      scheme: bearer
+      description: Microsoft Entra access token of a service principal or managed identity.

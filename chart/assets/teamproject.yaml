@@ -6,7 +6,8 @@
 #   0.54.x loads OpenAPI 3 only (oasgen-provider#499). The conversion changes format, not content.
 # Deliberate departures from the source (see the recipe for each reason):
 #   x-ms-examples removed from every operation (relative refs to unshipped example files)
-#   operationSecurity: every operation declares accessToken (hygiene; inert for oasgen-provider)
+#   operationSecurity: every operation declares accessToken or entraToken (hygiene; inert for oasgen-provider)
+#   security scheme entraToken added (http bearer): the Configuration's bearer method
 #   set definitions/TeamProjectCreate
 #   set definitions/TeamProjectUpdate
 #   set paths//{organization}/_apis/projects/post/parameters/1/schema
@@ -23,6 +24,7 @@ servers:
 - url: https://dev.azure.com
 security:
 - accessToken: []
+- entraToken: []
 paths:
   /{organization}/_apis/projects:
     get:
@@ -35,6 +37,7 @@ paths:
       operationId: Projects_List
       security:
       - accessToken: []
+      - entraToken: []
       parameters:
       - in: path
         name: organization
@@ -127,6 +130,7 @@ paths:
       operationId: Projects_Create
       security:
       - accessToken: []
+      - entraToken: []
       requestBody:
         description: The project to create.
         required: true
@@ -160,6 +164,7 @@ paths:
       operationId: Projects_Get
       security:
       - accessToken: []
+      - entraToken: []
       parameters:
       - in: path
         name: organization
@@ -204,6 +209,7 @@ paths:
       operationId: Projects_Update
       security:
       - accessToken: []
+      - entraToken: []
       requestBody:
         description: The updates for the project. The state must be set to wellFormed to restore the project.
         required: true
@@ -244,6 +250,7 @@ paths:
       operationId: Projects_Delete
       security:
       - accessToken: []
+      - entraToken: []
       parameters:
       - in: path
         name: organization
@@ -281,6 +288,7 @@ paths:
       operationId: Operations_Get
       security:
       - accessToken: []
+      - entraToken: []
       parameters:
       - in: path
         name: operationId
@@ -572,3 +580,7 @@ components:
               search work items and to receive notifications about work item events via service hooks.
           authorizationUrl: https://app.vssps.visualstudio.com/oauth2/authorize&response_type=Assertion
           tokenUrl: https://app.vssps.visualstudio.com/oauth2/token?client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer&grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer
+    entraToken:
+      type: http
+      scheme: bearer
+      description: Microsoft Entra access token of a service principal or managed identity.

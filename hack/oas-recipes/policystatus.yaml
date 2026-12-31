@@ -12,7 +12,7 @@ keep:
   - get
   - put
   - delete
-operationSecurity: accessToken
+operationSecurity: [accessToken, entraToken]
 patches:
 - op: set
   at:

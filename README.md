@@ -37,7 +37,8 @@ This chart is **mutually exclusive** with the classic provider (same API group).
 ## Configure
 
 Two values: `resourceGroup` (default `azuredevops.krateo.io`) and `kinds` (empty renders all).
-Each kind's generated `<Kind>Configuration` holds the PAT (basic auth) and the `api-version`;
+Each kind's generated `<Kind>Configuration` holds the PAT (basic auth) or a Microsoft
+Entra access token (bearer), and the `api-version`;
 the companion `config-chart/` renders them all from one Secret.
 See [docs/configuration.md](docs/configuration.md).
 

@@ -16,8 +16,10 @@ A recipe names:
                                   (e.g. an async poll endpoint, which oasgen-provider requires to be
                                   a path of the same document). A definition both files declare must
                                   be identical, or the run fails rather than pick one.
-  operationSecurity: <name>       optional HYGIENE: every kept operation declares this
-                                  securityDefinitions entry instead of the source's oauth2-only one
+  operationSecurity: [<name>...]  optional: every kept operation accepts any ONE of these schemes,
+                                  instead of the source's oauth2-only requirement. A name is a
+                                  securityDefinitions entry of the source or one of ADDED_SCHEMES below,
+                                  which is then added to the document
   patches: [{op, at, value, reason}]
            The deliberate departures from Microsoft's document. `reason` is required:
            a patch without a stated reason fails. `at` is a list of keys/indexes from the
@@ -39,6 +41,16 @@ import yaml
 # level data (parameters), so a missing verb would smuggle an UNKEPT operation into the output: that
 # is how a HEAD operation, with its x-ms-examples refs to unshipped files, once reached an asset.
 METHODS = ("get", "put", "post", "delete", "options", "head", "patch")
+
+# Schemes the archived specs do not declare. Swagger 2.0 cannot express HTTP bearer, so an entry is
+# written in its OpenAPI 3 form and to_oas3 passes it through.
+ADDED_SCHEMES = {
+    "entraToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Microsoft Entra access token of a service principal or managed identity.",
+    },
+}
 
 
 def die(msg):
@@ -179,18 +191,29 @@ def trim(specs, recipe):
                 if have is not None and have != val:
                     die(f"include {inc['file']}: {section}/{name} differs between the two files")
                 out[section][name] = val
-    # 0. operationSecurity: HYGIENE. The source overrides the top-level basic scheme with an
-    #    oauth2-only requirement on every operation. oasgen-provider reads only the document-level
-    #    security definitions, so this does not change generation; it keeps the document truthful
-    #    for a provider that authenticates every operation with a PAT over basic auth.
-    sec = recipe.get("operationSecurity")
-    if sec:
-        if sec not in out.get("securityDefinitions", {}):
-            die(f"operationSecurity: '{sec}' is not a securityDefinitions entry of the source")
+    # 0. operationSecurity. oasgen-provider reads only the document's scheme definitions: each http
+    #    scheme becomes a method of the generated Configuration (basic, bearer), so adding a scheme
+    #    changes generation. The requirement lists are HYGIENE: the source overrides the top-level
+    #    basic scheme with an oauth2-only requirement on every operation, and this keeps the document
+    #    truthful. Separate list entries are alternatives (OR).
+    names = recipe.get("operationSecurity") or []
+    if not isinstance(names, list):
+        die("operationSecurity: must be a list of scheme names")
+    for name in names:
+        defs = out.setdefault("securityDefinitions", {})
+        if name in ADDED_SCHEMES:
+            if name in defs:
+                die(f"operationSecurity: the source declares '{name}' itself; drop it from ADDED_SCHEMES")
+            defs[name] = copy.deepcopy(ADDED_SCHEMES[name])
+            if "security" in out:
+                out["security"].append({name: []})
+        elif name not in defs:
+            die(f"operationSecurity: '{name}' is neither a securityDefinitions entry of the source nor in ADDED_SCHEMES")
+    if names:
         for item in out["paths"].values():
             for m in METHODS:
                 if m in item:
-                    item[m]["security"] = [{sec: []}]
+                    item[m]["security"] = [{name: []} for name in names]
     # 1. pull in everything the kept operations reference, from the source
     closure(out, src)
     # 2. apply the recipe's deliberate departures, in order
@@ -325,6 +348,8 @@ def to_oas3(doc):
         desc = {"description": s["description"]} if s.get("description") else {}
         if s["type"] == "basic":
             schemes[name] = {"type": "http", "scheme": "basic", **desc}
+        elif s["type"] == "http":  # an ADDED_SCHEMES entry, already in OpenAPI 3 form
+            schemes[name] = {"type": "http", "scheme": s["scheme"], **desc}
         elif s["type"] == "apiKey":
             schemes[name] = {"type": "apiKey", "name": s["name"], "in": s["in"], **desc}
         elif s["type"] == "oauth2":
@@ -358,7 +383,10 @@ def render(specs, recipe_path):
     ]
     head.append("#   x-ms-examples removed from every operation (relative refs to unshipped example files)")
     if recipe.get("operationSecurity"):
-        head.append(f"#   operationSecurity: every operation declares {recipe['operationSecurity']} (hygiene; inert for oasgen-provider)")
+        head.append(f"#   operationSecurity: every operation declares {' or '.join(recipe['operationSecurity'])} (hygiene; inert for oasgen-provider)")
+        for name in recipe["operationSecurity"]:
+            if name in ADDED_SCHEMES:
+                head.append(f"#   security scheme {name} added (http {ADDED_SCHEMES[name]['scheme']}): the Configuration's {ADDED_SCHEMES[name]['scheme']} method")
     for inc in recipe.get("include", []):
         head.insert(3, f"# Included: {', '.join(inc['keep'])} from {inc['area']}/{inc['file']} ({inc['swhid']})")
     for p in recipe.get("patches", []):

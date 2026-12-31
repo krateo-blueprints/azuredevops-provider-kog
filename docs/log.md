@@ -11,6 +11,16 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-31 — sign in with a Microsoft Entra token (chart 0.37.0)
+
+- The config chart has a new value `authentication`: `basic` (default, a PAT) or `bearer`, a Microsoft Entra access token
+  of a service principal or managed identity. The token lives about one hour; renewing it in the Secret is up to you.
+- All 25 OpenAPI documents declare the new scheme, so every Configuration CRD gains `spec.authentication.bearer`. With the
+  default the config chart's objects are the same as with 0.36.1. The oasgen-provider pin stays 1.24.2.
+- Upgrade the provider chart before you switch ([usage](./usage.md#signing-in-without-a-pat)).
+- Pending: the live result against Azure DevOps.
+- Corrected: global PATs stop working on 2027-01-27, not 2026-12-01.
+
 ## 2026-12-29 — text fields are checked and quoted (chart 0.36.1)
 
 - Every text value of both charts is written quoted, and `values.schema.json` checks it: names and the API group as

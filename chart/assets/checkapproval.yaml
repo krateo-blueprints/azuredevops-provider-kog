@@ -5,7 +5,8 @@
 #   0.54.x loads OpenAPI 3 only (oasgen-provider#499). The conversion changes format, not content.
 # Deliberate departures from the source (see the recipe for each reason):
 #   x-ms-examples removed from every operation (relative refs to unshipped example files)
-#   operationSecurity: every operation declares accessToken (hygiene; inert for oasgen-provider)
+#   operationSecurity: every operation declares accessToken or entraToken (hygiene; inert for oasgen-provider)
+#   security scheme entraToken added (http bearer): the Configuration's bearer method
 #   set definitions/CheckApproval
 #   set definitions/CheckApprovalUpdate
 #   set paths//{organization}/{project}/_apis/pipelines/checks/configurations/post/parameters/1/schema
@@ -22,6 +23,7 @@ servers:
 - url: https://dev.azure.com
 security:
 - accessToken: []
+- entraToken: []
 paths:
   /{organization}/{project}/_apis/pipelines/checks/configurations:
     get:
@@ -35,6 +37,7 @@ paths:
       operationId: Check Configurations_List
       security:
       - accessToken: []
+      - entraToken: []
       parameters:
       - in: path
         name: organization
@@ -103,6 +106,7 @@ paths:
       operationId: Check Configurations_Add
       security:
       - accessToken: []
+      - entraToken: []
       requestBody:
         required: true
         content:
@@ -142,6 +146,7 @@ paths:
       operationId: Check Configurations_Get
       security:
       - accessToken: []
+      - entraToken: []
       parameters:
       - in: path
         name: organization
@@ -197,6 +202,7 @@ paths:
       operationId: Check Configurations_Update
       security:
       - accessToken: []
+      - entraToken: []
       requestBody:
         description: check configuration
         required: true
@@ -243,6 +249,7 @@ paths:
       operationId: Check Configurations_Delete
       security:
       - accessToken: []
+      - entraToken: []
       parameters:
       - in: path
         name: organization
@@ -558,3 +565,7 @@ components:
               and requests, and the ability to receive notifications about build events via service hooks.
           authorizationUrl: https://app.vssps.visualstudio.com/oauth2/authorize&response_type=Assertion
           tokenUrl: https://app.vssps.visualstudio.com/oauth2/token?client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer&grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer
+    entraToken:
+      type: http
+      scheme: bearer
+      description: Microsoft Entra access token of a service principal or managed identity.

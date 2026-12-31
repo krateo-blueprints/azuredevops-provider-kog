@@ -16,8 +16,8 @@ info:
 keep:
   '/{organization}/_apis/projects': [get, post]
   '/{organization}/_apis/projects/{projectId}': [get, patch, delete]
-# HYGIENE (inert for oasgen-provider generation): see hack/trim-oas.py step 0.
-operationSecurity: accessToken
+# The sign-in methods, a PAT or a Microsoft Entra token: see hack/trim-oas.py step 0.
+operationSecurity: [accessToken, entraToken]
 patches:
   - op: set
     at: [definitions, TeamProjectCreate]

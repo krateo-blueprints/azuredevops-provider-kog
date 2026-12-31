@@ -5,7 +5,8 @@
 #   0.54.x loads OpenAPI 3 only (oasgen-provider#499). The conversion changes format, not content.
 # Deliberate departures from the source (see the recipe for each reason):
 #   x-ms-examples removed from every operation (relative refs to unshipped example files)
-#   operationSecurity: every operation declares accessToken (hygiene; inert for oasgen-provider)
+#   operationSecurity: every operation declares accessToken or entraToken (hygiene; inert for oasgen-provider)
+#   security scheme entraToken added (http bearer): the Configuration's bearer method
 #   set definitions/PolicyBuildValidationSettings
 #   set definitions/PolicyConfiguration/properties/settings
 #   set definitions/PolicyBuildValidation
@@ -20,6 +21,7 @@ servers:
 - url: https://dev.azure.com
 security:
 - accessToken: []
+- entraToken: []
 paths:
   /{organization}/{project}/_apis/policy/configurations:
     post:
@@ -32,6 +34,7 @@ paths:
       operationId: Configurations_Create
       security:
       - accessToken: []
+      - entraToken: []
       requestBody:
         description: The policy configuration to create.
         required: true
@@ -71,6 +74,7 @@ paths:
       operationId: Configurations_Get
       security:
       - accessToken: []
+      - entraToken: []
       parameters:
       - in: path
         name: organization
@@ -109,6 +113,7 @@ paths:
       operationId: Configurations_Update
       security:
       - accessToken: []
+      - entraToken: []
       requestBody:
         description: The policy configuration to update.
         required: true
@@ -154,6 +159,7 @@ paths:
       operationId: Configurations_Delete
       security:
       - accessToken: []
+      - entraToken: []
       parameters:
       - in: path
         name: organization
@@ -416,3 +422,7 @@ components:
               about version control events via service hooks.
           authorizationUrl: https://app.vssps.visualstudio.com/oauth2/authorize&response_type=Assertion
           tokenUrl: https://app.vssps.visualstudio.com/oauth2/token?client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer&grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer
+    entraToken:
+      type: http
+      scheme: bearer
+      description: Microsoft Entra access token of a service principal or managed identity.

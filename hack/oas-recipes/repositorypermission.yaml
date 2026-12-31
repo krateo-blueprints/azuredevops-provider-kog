@@ -12,7 +12,7 @@ keep:
   - delete
   /{organization}/_apis/accesscontrollists/{securityNamespaceId}:
   - get
-operationSecurity: accessToken
+operationSecurity: [accessToken, entraToken]
 patches:
 - op: move
   from:

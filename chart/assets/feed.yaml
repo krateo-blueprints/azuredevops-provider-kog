@@ -5,7 +5,8 @@
 #   0.54.x loads OpenAPI 3 only (oasgen-provider#499). The conversion changes format, not content.
 # Deliberate departures from the source (see the recipe for each reason):
 #   x-ms-examples removed from every operation (relative refs to unshipped example files)
-#   operationSecurity: every operation declares accessToken (hygiene; inert for oasgen-provider)
+#   operationSecurity: every operation declares accessToken or entraToken (hygiene; inert for oasgen-provider)
+#   security scheme entraToken added (http bearer): the Configuration's bearer method
 #   set definitions/FeedCreate
 #   set definitions/FeedUpdate
 #   set paths//{organization}/{project}/_apis/packaging/feeds/post/parameters/1/schema
@@ -20,6 +21,7 @@ servers:
 - url: https://feeds.dev.azure.com
 security:
 - accessToken: []
+- entraToken: []
 paths:
   /{organization}/{project}/_apis/packaging/feeds:
     get:
@@ -37,6 +39,7 @@ paths:
       operationId: Feed  Management_Get Feeds
       security:
       - accessToken: []
+      - entraToken: []
       parameters:
       - in: path
         name: organization
@@ -126,6 +129,7 @@ paths:
       operationId: Feed  Management_Create Feed
       security:
       - accessToken: []
+      - entraToken: []
       requestBody:
         description: A JSON object containing both required and optional attributes for the feed. Name
           is the only required value.
@@ -172,6 +176,7 @@ paths:
       operationId: Feed  Management_Get Feed
       security:
       - accessToken: []
+      - entraToken: []
       parameters:
       - in: path
         name: organization
@@ -221,6 +226,7 @@ paths:
       operationId: Feed  Management_Update Feed
       security:
       - accessToken: []
+      - entraToken: []
       requestBody:
         description: A JSON object containing the feed settings to be updated.
         required: true
@@ -271,6 +277,7 @@ paths:
       operationId: Feed  Management_Delete Feed
       security:
       - accessToken: []
+      - entraToken: []
       parameters:
       - in: path
         name: organization
@@ -686,3 +693,7 @@ components:
             vso.packaging_manage: Grants the ability to create, read, update, and delete feeds and packages.
           authorizationUrl: https://app.vssps.visualstudio.com/oauth2/authorize&response_type=Assertion
           tokenUrl: https://app.vssps.visualstudio.com/oauth2/token?client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer&grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer
+    entraToken:
+      type: http
+      scheme: bearer
+      description: Microsoft Entra access token of a service principal or managed identity.

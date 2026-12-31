@@ -97,6 +97,19 @@ jobs:
       - uses: azure/setup-helm@v5
       - run: hack/test-text-fields.sh
 
+  # The config chart's `authentication` value: one sign-in method per object, and the default render unchanged
+  # since the previous release.
+  authentication:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: azure/setup-helm@v5
+      - run: hack/test-authentication.sh
+
   # Renders every RestDefinition through oasgen-provider's own generator (oasgen-render) and fails
   # on generation errors, on verb query parameters leaking into a spec (fixing one later is a CRD
   # change on every live cluster, so this must hold before release), on kinds enum / template guard drift, and on
@@ -127,7 +140,9 @@ jobs:
           sed -i 's/CHART_VERSION/0.0.0-ci/g' /tmp/chart/Chart.yaml /tmp/config-chart/Chart.yaml
           helm lint /tmp/chart /tmp/config-chart
           helm template ado /tmp/chart -n krateo-system > /tmp/render.yaml
-          helm template cfg /tmp/config-chart -n krateo-system > /tmp/render-config.yaml
+          for m in basic bearer; do
+            helm template cfg /tmp/config-chart -n krateo-system --set "authentication=$m" > "/tmp/render-config-$m.yaml"
+          done
       # Krateo adds a top-level `global` to every composition's values, so a closed schema must declare it (up to
       # 0.33.0 neither chart could be installed through Krateo). The unknown value is the control: a schema that
       # refused nothing would pass the first half too. Each package must carry its README.md, which .helmignore
@@ -160,4 +175,4 @@ jobs:
             refused planted.md > /dev/null || { echo "::error::control: a planted version in $f was not refused"; exit 1; }
             if refused "$f"; then echo "::error::$f names a composition version literally; derive it from VERSION"; exit 1; fi
           done
-      - run: python3 hack/render-check.py /tmp/render.yaml chart http://localhost:8081/render /tmp/render-config.yaml
+      - run: python3 hack/render-check.py /tmp/render.yaml chart http://localhost:8081/render basic=/tmp/render-config-basic.yaml bearer=/tmp/render-config-bearer.yaml
