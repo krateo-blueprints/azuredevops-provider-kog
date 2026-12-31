@@ -24,6 +24,15 @@ Curated history; release notes live in GitHub Releases.
   Secret deleted, new repositories were created; the switch back to `basic` worked too.
 - Same test: with an invalid token no repository was created, and it was created after a valid token was put back, without a
   restart. External Secrets 3.0.0 fetched and renewed the token, and the controllers used it.
+- Measured 2026-12-31 with the published charts against a real Azure DevOps organization (kind, Kubernetes 1.36,
+  core-provider 2.13.194, oasgen-provider 1.24.2), with Entra tokens and the default `basic`:
+  - Fresh install of 0.37.0: 17 operations confirmed on TeamProject, GitRepository, GitPush, Pipeline, Environment and
+    PipelinePermission (one named pipeline); a second installation refused; after removal, only what the README names
+    differed in the cluster.
+  - 0.36.1 to 0.37.0 with 6 live objects: same uids and Azure DevOps ids, none added or missing at Azure DevOps after the
+    update; changing and deleting the same objects afterwards worked.
+  - Not covered: the other 19 kinds, `bearer` with kinds other than `TeamProject` and `GitRepository`, removal in a wrong
+    order, an update under load.
 - Corrected: global PATs stop working on 2027-01-27, not 2026-12-01.
 
 ## 2026-12-29 — text fields are checked and quoted (chart 0.36.1)
