@@ -86,7 +86,11 @@ What to create, after
    under **App registrations**.
 3. The access level **Basic** or higher if you manage repositories: **Stakeholder** does not include Azure Repos.
    Every organization where the identity has a paid level uses a license.
-4. The projects, groups and permissions it needs, and no more. Entra application permissions have no effect here.
+4. The projects, groups and permissions it needs, and no more. Entra application permissions have no effect here. With only
+   the organization right **Create new projects** an identity can manage the projects it creates, with one exception
+   measured: it is not an administrator of all environments there. So a `PipelinePermission` with
+   `allPipelines: {authorized: true}` on an environment is refused (HTTP 401). Name the pipelines instead
+   (`pipelines: [{id: 12, authorized: true}]`), or make it **Administrator** under **Pipelines > Environments > Security**.
 
 Then a Secret with one key. `499b84ac-1321-427f-aa17-267ca6975798` is the Azure DevOps resource, the same for everybody
 ([Microsoft's page](https://learn.microsoft.com/en-us/azure/devops/cli/entra-tokens)). Signed in to the Azure CLI as the
