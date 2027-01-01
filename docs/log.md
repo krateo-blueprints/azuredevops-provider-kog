@@ -11,6 +11,20 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2027-01-01 — oasgen-provider 1.26.2 (chart 0.39.1)
+
+- Pinned oasgen-provider 1.26.2, from 1.26.1. It also hides a secret value in the controllers' logs where the value
+  appears JSON-escaped or URL-escaped. No RestDefinition changes; the floors stay `>= 1.21.0`. A name of exactly 62
+  characters still does not deploy.
+- New section: [using a Configuration from another namespace](./usage.md#using-a-configuration-from-another-namespace),
+  with the optional check of oasgen-provider 1.26.0. It is off by default. Measured off, on without a grant, on with one,
+  and off again, with all 25 kinds.
+- Measured with a stand-in for Azure DevOps: fresh installations, updates from 1.21.0, 1.24.2, 1.25.0 and 1.26.1, and going
+  back: [results](./usage.md#upgrading-oasgen-provider-to-1262).
+- Measured against a real Azure DevOps organization before the release (kind, Kubernetes 1.36, core-provider 2.13.206,
+  Microsoft Entra token): all 25 kinds created, and changed and deleted where the kind supports it. A `Pipeline` queue
+  removed outside the resource was put back after 117 seconds. Nothing was left behind.
+
 ## 2027-01-01 — Showing why a second installation is refused
 
 - From core-provider 2.13.196 the refusal of a second installation names only the file and the line. The platform can show

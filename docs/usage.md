@@ -1025,26 +1025,29 @@ For everything else, read the release notes of oasgen-provider
 [1.26.2](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.26.2).
 
 Measured with these steps (2027-01-01, kind, Kubernetes 1.36, core-provider 2.13.206 where Krateo installs, a stand-in for
-Azure DevOps, one run each):
+Azure DevOps, one run each, with chart 0.39.0, which installs the same objects as 0.39.1):
 
 | From | Installed as | RestDefinitions Ready, before and after |
 |---|---|---|
 | 1.21.0, chart 0.33.1 | helm, `azuredevops-provider-kog` (two names over 52 characters) | 25 of 25, 25 of 25 |
 | 1.24.2, chart 0.38.0 | Krateo, `ado` | 25 of 25, 25 of 25 |
 | 1.24.2, chart 0.38.0 | Krateo, `azuredevops-provider-kog` (eight names over 52 characters) | 25 of 25, 25 of 25 |
+| 1.26.1, chart 0.39.0 (steps 1 and 2 only) | Krateo, `ado` | 25 of 25, 25 of 25 |
 | 1.25.0, chart 0.35.0 | Krateo, `azuredevops-provider-kog` | 17 of 25, 25 of 25 |
 
 - No CRD, RestDefinition or generated controller's ServiceAccount was replaced, and no container restarted on its own.
 - In the last row steps 1 and 2 alone were enough: all 25 were `Ready` about 3 and a half minutes after step 1 began.
-- In the first two rows the config chart was installed too, with one object each of 24 kinds (not `GitPush`): no object or
+- Where the name is `ado`, and in the first row, the config chart was installed too, with one object each of 24 kinds (not `GitPush`): no object or
   Configuration was replaced, and every object was seen by its controller before, after, and after a change.
 
 #### Going back from 1.26.2
 
+- **To 1.26.1.** `oasgen-provider`, then `oasgen-provider-crds` (the commands of steps 2 and 1 with that version); the
+  charts can stay. Measured through Krateo with `ado` and objects of 24 kinds: 25 of 25 `Ready`, nothing replaced.
 - **To 1.24.2.** In this order: the chart and the config chart to 0.38.0 (step 3 with that version), then
   `oasgen-provider` to 1.24.2, then `oasgen-provider-crds` (the commands of steps 2 and 1 with that version).
   Measured through Krateo with `ado` and objects of 24 kinds: 25 of 25 `Ready`, nothing replaced.
-- **To 1.21.0.** Follow [Going back to 1.21.0](#going-back-to-1210). Measured with helm, from 1.26.1 with chart 0.39.0:
+- **To 1.21.0.** Follow [Going back to 1.21.0](#going-back-to-1210). Measured with helm, from 1.26.2 with chart 0.39.0:
   25 of 25 `Ready`, nothing replaced, also after the charts went back to 0.33.1.
 
 ### Upgrading oasgen-provider to 1.24.2
