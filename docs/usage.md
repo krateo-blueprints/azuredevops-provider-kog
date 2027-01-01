@@ -1037,8 +1037,9 @@ Azure DevOps, one run each, with chart 0.39.0, which installs the same objects a
 
 - No CRD, RestDefinition or generated controller's ServiceAccount was replaced, and no container restarted on its own.
 - In the last row steps 1 and 2 alone were enough: all 25 were `Ready` about 3 and a half minutes after step 1 began.
-- Where the name is `ado`, and in the first row, the config chart was installed too, with one object each of 24 kinds (not `GitPush`): no object or
-  Configuration was replaced, and every object was seen by its controller before, after, and after a change.
+- Where the name is `ado`, and in the first row, the config chart was installed too, with one object each of 24 kinds (not
+  `GitPush`): no object or Configuration was replaced, and every object was seen by its controller before, after, and
+  after a change.
 
 #### Going back from 1.26.2
 
