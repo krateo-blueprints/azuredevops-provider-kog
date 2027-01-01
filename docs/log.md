@@ -28,11 +28,11 @@ Curated history; release notes live in GitHub Releases.
 - Measured with chart 0.39.0 on 1.26.1 (kind, a stand-in for Azure DevOps): 25 of 25 Ready as `ado` and as
   `azuredevops-provider-kog` through Krateo, and as `azuredevops-provider-kog` with helm; 23 of 25 with a 30-character helm
   release, which gives two names of 62 characters. Updates from 1.21.0, 1.24.2 and 1.25.0, and going back to 1.24.2 and
-  1.21.0: [results](./usage.md#upgrading-oasgen-provider-to-1261).
+  1.21.0: [results](./usage.md#upgrading-oasgen-provider-to-1262).
 - Measured against a real Azure DevOps organization before the release (kind, Kubernetes 1.36, core-provider 2.13.206,
   Microsoft Entra token): all 25 kinds created, and changed and deleted where the kind supports it. A `Pipeline` queue
   removed outside the resource was put back after 114 seconds. Nothing was left behind.
-- See [usage](./usage.md#upgrading-oasgen-provider-to-1261).
+- See [usage](./usage.md#upgrading-oasgen-provider-to-1262).
 
 ## 2027-01-01 — Pipeline: the default queue (chart 0.38.0)
 
