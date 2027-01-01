@@ -24,6 +24,12 @@ Curated history; release notes live in GitHub Releases.
   - A PUT without `queue` removes the queue a pipeline had.
   - A queue name that does not exist is refused with HTTP 400 `Agent pool <name> was not found.`
   - The GET returns `queue.name`.
+- Fixed: a change made to a pipeline outside its resource was never seen, and the next change of the resource was refused
+  ([usage](./usage.md#fixed-in-0380-a-pipeline-changed-outside-its-resource)). The read had an optional `revision`
+  parameter, and the controller filled it from `status.revision`. The parameter is removed from the document. `Pipeline`
+  was the only kind whose read had a parameter named like a field of its status.
+  - Measured 2027-01-01 with direct calls: after an update, a GET with the old revision still returns the old definition,
+    a GET without it returns the new one, and a PUT with the old revision is refused with HTTP 500.
 - The live test of chart 0.38.0 itself is still to come.
 
 ## 2026-12-31 — sign in with a Microsoft Entra token (chart 0.37.0)

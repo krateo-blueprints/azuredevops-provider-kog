@@ -77,6 +77,14 @@ patches:
     at: [paths, '/{organization}/{project}/_apis/build/definitions/{definitionId}', put, parameters, 1, schema]
     value: {$ref: '#/definitions/PipelineDefinitionUpdate'}
     reason: Points the update body at PipelineDefinitionUpdate (see above).
+  - op: delete
+    at: [paths, '/{organization}/{project}/_apis/build/definitions/{definitionId}', get, parameters, 3]
+    reason: >-
+      The `revision` query parameter of the read. The controller fills a request parameter from the
+      status field of the same name, and status.revision is kept because the PUT needs it. So every read
+      asked for the revision seen last and got that old version back: a change made outside the CR was
+      never seen, and the next PUT was refused as outdated (measured 2027-01-01). Without the parameter
+      Azure DevOps returns the latest version.
   - op: set
     at: [paths, '/{organization}/{project}/_apis/build/definitions', get, responses, '200', schema]
     value:

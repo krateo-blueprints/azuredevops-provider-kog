@@ -11,6 +11,7 @@
 #   set definitions/PipelineDefinitionUpdate
 #   set paths//{organization}/{project}/_apis/build/definitions/post/parameters/1/schema
 #   set paths//{organization}/{project}/_apis/build/definitions/{definitionId}/put/parameters/1/schema
+#   delete paths//{organization}/{project}/_apis/build/definitions/{definitionId}/get/parameters/3
 #   set paths//{organization}/{project}/_apis/build/definitions/get/responses/200/schema
 openapi: 3.0.3
 info:
@@ -270,14 +271,6 @@ paths:
         name: definitionId
         description: The ID of the definition.
         required: true
-        schema:
-          type: integer
-          format: int32
-      - in: query
-        name: revision
-        description: The revision number to retrieve. If this is not specified, the latest version will
-          be returned.
-        required: false
         schema:
           type: integer
           format: int32

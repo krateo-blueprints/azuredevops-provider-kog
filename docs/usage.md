@@ -819,8 +819,22 @@ never becomes `Ready`. Charts before 0.38.0 create pipelines that way.
   a pipeline whose resource has no `spec.queue`, a queue set in Azure DevOps (in the UI, or before you adopted the
   pipeline) is removed, and the pipeline stops running. The queue alone is not compared then, so it is not reported as
   drift. Put the queue in the resource.
-- **With `spec.queue`**, another queue, or none, at Azure DevOps counts as drift and the pipeline is updated (read from
-  the RestDefinition and the controller's source, not measured).
+- **With `spec.queue`**, another queue, or none, at Azure DevOps counts as drift and the pipeline is updated.
+
+### Fixed in 0.38.0: a Pipeline changed outside its resource
+
+Up to chart 0.37.0 the controller read a pipeline at the revision it had seen last, not at the latest one. So, after
+somebody changed a pipeline in Azure DevOps:
+
+- the resource stayed `Ready` and the change was not reported or undone;
+- a later change of the resource was refused with `Cannot update outdated pipeline definition version`.
+
+From 0.38.0 the controller reads the latest revision.
+
+**Before you upgrade:** differences that went unnoticed are found now, and the pipeline is set back to what its resource
+says. Compare the name, folder, YAML file, repository and default branch of each pipeline with its resource, and put the
+values you want to keep in the resource. Also set `spec.queue`: an update removes a queue the resource does not name
+([above](#the-default-queue-of-a-pipeline)).
 
 ### Acting on a pipeline run's outcome
 

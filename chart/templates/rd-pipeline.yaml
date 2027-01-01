@@ -16,6 +16,9 @@ spec:
       - path
     # Append-only once generated. id addresses get/update/delete; revision is the optimistic-
     # concurrency token the PUT must echo.
+    # A status field also fills a request parameter of the same name. The get's `revision` parameter is
+    # therefore removed from the document (hack/oas-recipes/pipeline.yaml): with it every read returned
+    # the old revision, and no change made outside the CR was seen.
     additionalStatusFields:
       - id
       - revision
@@ -41,7 +44,6 @@ spec:
       - taskIdFilter
       - processType
       - yamlFilename
-      - revision
       - propertyFilters
       - secretsSourceDefinitionId
       - secretsSourceDefinitionRevision
