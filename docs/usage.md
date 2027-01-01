@@ -1,7 +1,7 @@
 ---
 type: Usage
 title: azuredevops-provider-kog — usage
-description: How to install azuredevops-provider-kog on a cluster running oasgen-provider 1.26.1, provide the Azure DevOps PAT or a Microsoft Entra token, know what the controller logs unredacted, and migrate from the unmigrated classic provider or legacy KOG chart.
+description: How to install azuredevops-provider-kog on a cluster running oasgen-provider 1.26.2, provide the Azure DevOps PAT or a Microsoft Entra token, know what the controller logs unredacted, and migrate from the unmigrated classic provider or legacy KOG chart.
 resource: oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog
 tags: [krateo, kog, usage, install, migration]
 timestamp: 2026-11-07T00:00:00Z
@@ -11,8 +11,8 @@ timestamp: 2026-11-07T00:00:00Z
 
 ## Prerequisites
 
-- Kubernetes **>= 1.36** (required by the oasgen-provider 1.26.1 chart).
-- oasgen-provider **1.21.0** or later. Chart 0.39.0 pins 1.26.1; the floor is `>= 1.21.0` (chart 0.32.0 is the last one with the floor `>= 1.16.0`). Install the `oasgen-provider-crds` chart, then `oasgen-provider`, then this chart. Before upgrading, read [Upgrading oasgen-provider to 1.26.1](#upgrading-oasgen-provider-to-1261), and the sections of the versions you skip.
+- Kubernetes **>= 1.36** (required by the oasgen-provider 1.26.2 chart).
+- oasgen-provider **1.21.0** or later. Chart 0.39.1 pins 1.26.2; the floor is `>= 1.21.0` (chart 0.32.0 is the last one with the floor `>= 1.16.0`). Install the `oasgen-provider-crds` chart, then `oasgen-provider`, then this chart. Before upgrading, read [Upgrading oasgen-provider to 1.26.2](#upgrading-oasgen-provider-to-1262), and the sections of the versions you skip.
   [examples/dev-cluster](../examples/dev-cluster/README.md) has the commands.
 - An organization on Azure DevOps Services, the cloud service (`dev.azure.com`). Self-hosted Azure DevOps Server is
   not supported.
@@ -23,7 +23,7 @@ timestamp: 2026-11-07T00:00:00Z
 
 ```sh
 helm install ado oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog \
-  --version 0.39.0 --namespace krateo-system
+  --version 0.39.1 --namespace krateo-system
 ```
 
 `ado` is the release name. Keep it short: with oasgen-provider 1.22.0 to 1.25.0, except 1.24.2, a name over 20 characters
@@ -56,7 +56,7 @@ kubectl -n krateo-system create secret generic azuredevops-pat \
   --from-literal=username=kog --from-literal=token="$AZURE_DEVOPS_PAT"
 helm install ado-config \
   oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
-  --version 0.39.0 --namespace krateo-system
+  --version 0.39.1 --namespace krateo-system
 ```
 
 Use a PAT scoped to one organization: global PATs stop working on 2027-01-27
@@ -108,7 +108,7 @@ The same command renews the token. For a new installation, install the config ch
 ```sh
 helm install ado-config \
   oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
-  --version 0.39.0 --namespace krateo-system \
+  --version 0.39.1 --namespace krateo-system \
   --set authentication=bearer --set secretName=azuredevops-entra
 ```
 
@@ -179,7 +179,7 @@ Webhook generator cannot sign assertions or use workload identity federation its
 
 The order matters: the Configuration CRDs accept `bearer` only after the provider chart 0.37.0 is processed.
 
-1. Upgrade the provider chart to 0.39.0 ([step 3 of the upgrade](#upgrading-oasgen-provider-to-1261)) and wait until every
+1. Upgrade the provider chart to 0.39.1 ([step 3 of the upgrade](#upgrading-oasgen-provider-to-1262)) and wait until every
    RestDefinition is `Ready`.
 2. Check that every Configuration CRD has the new method, because `Ready` can still be the state from before the upgrade.
    This changes nothing, needs `jq`, and must run without an error and print nothing. If it lists a CRD, wait and repeat.
@@ -197,7 +197,7 @@ The order matters: the Configuration CRDs accept `bearer` only after the provide
 
    ```sh
    helm upgrade ado-config oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
-     --version 0.39.0 --namespace krateo-system --reset-then-reuse-values \
+     --version 0.39.1 --namespace krateo-system --reset-then-reuse-values \
      --set authentication=bearer --set secretName=azuredevops-entra
    ```
 
@@ -208,6 +208,74 @@ old `secretName`.
 
 The identity is another user than the owner of the PAT: it needs its own rights on every project you manage, and Azure
 DevOps records it as the author of what it changes.
+
+### Using a Configuration from another namespace
+
+A `configurationRef` may name a Configuration in another namespace. From oasgen-provider 1.26.0 the controllers can be
+configured to ask, before reading it, whether the resource's namespace is permitted to `use` that Configuration, via a
+SubjectAccessReview. **This is off by default** (`rdc.crossNamespaceConfigurationConsent: false`): a cluster that does
+not switch it on makes no such check. A Configuration in the resource's own namespace never needs a grant.
+
+When it is on, the Configuration's own namespace must grant the `use` verb on that Configuration to the consuming
+namespace. The grant is per namespace, not per service account: every service account of the consuming namespace is
+covered.
+
+**Grant first, then switch on.** Without the grant, resources that worked before are refused too, and deleting one does
+not finish until the grant is there.
+
+1. In the Configuration's namespace, grant each consuming namespace the kinds it uses. The resource name is the kind in
+   lower case plus `configurations`:
+
+   ```yaml
+   apiVersion: rbac.authorization.k8s.io/v1
+   kind: Role
+   metadata: {name: use-azuredevops-configurations, namespace: krateo-system}
+   rules:
+     - apiGroups: [azuredevops.krateo.io]
+       resources: [environmentconfigurations, pipelineconfigurations]
+       resourceNames: [azuredevops]
+       verbs: [use]
+   ---
+   apiVersion: rbac.authorization.k8s.io/v1
+   kind: RoleBinding
+   metadata: {name: use-azuredevops-configurations-team-a, namespace: krateo-system}
+   roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: use-azuredevops-configurations}
+   subjects:
+     - {apiGroup: rbac.authorization.k8s.io, kind: Group, name: "system:serviceaccounts:team-a"}
+   ```
+
+2. Check each grant. It must print `yes`:
+
+   ```sh
+   kubectl auth can-i use environmentconfigurations.azuredevops.krateo.io/azuredevops -n krateo-system \
+     --as-group=system:serviceaccounts:team-a --as=system:serviceaccount:team-a:default
+   ```
+
+3. Switch it on. This restarts every generated controller, also those of other providers in the cluster, and the check
+   then applies to them too:
+
+   ```sh
+   helm upgrade oasgen-provider oci://ghcr.io/krateo-platformops/charts/oasgen-provider \
+     --version 1.26.2 --namespace krateo-system --reset-then-reuse-values \
+     --set rdc.crossNamespaceConfigurationConsent=true
+   ```
+
+A refused resource says `this resource may not use a configuration in that namespace`. The message does not say whether
+the Configuration exists.
+
+Measured with chart 0.39.0 on 1.26.2 (2027-01-01, kind, Kubernetes 1.36, a stand-in for Azure DevOps), one resource of
+each of the 25 kinds in another namespace:
+
+| Setting | Grant | Result |
+|---|---|---|
+| off (default) | none | none refused |
+| on | none | all 25 refused; an `Environment` that worked before stayed in the stand-in, and its deletion did not finish |
+| on | to the namespace | none refused, 41 seconds after the grant; the waiting `Environment` was created and the deletion finished by themselves |
+| on | to another namespace, or for another Configuration name | refused |
+| off again | none | works |
+
+For the full explanation: `helm show values oci://ghcr.io/krateo-platformops/charts/oasgen-provider --version 1.26.2` and
+[oasgen-provider#1371](https://github.com/krateo-platformops/oasgen-provider/issues/1371).
 
 ### Running it in production
 
@@ -222,7 +290,8 @@ which is redacted by name. Since oasgen-provider 0.57.0 (oasgen-provider#570), t
 were not redacted are: the error-body snippet every failed call logs at INFO (#567), and the
 response bodies `krateo.io/connector-verbose: "true"` dumps (#566). This chart did not measure
 that redaction itself (it needs a failed call that echoes a secret); the source is the upstream
-change and its tests. Clusters still on 0.56.0 or earlier log both unredacted.
+change and its tests. Clusters still on 0.56.0 or earlier log both unredacted. Since 1.26.2 a secret value is also
+hidden where it appears JSON-escaped or URL-escaped (source-read).
 
 Keep `connector-verbose` off outside debugging regardless, and give read access to the controller
 logs only to those who may read the Secrets.
@@ -280,7 +349,7 @@ rdc:
 
 ```sh
 helm upgrade oasgen-provider oci://ghcr.io/krateo-platformops/charts/oasgen-provider \
-  --version 1.26.1 --namespace krateo-system -f values.yaml
+  --version 1.26.2 --namespace krateo-system -f values.yaml
 ```
 
 Use the version you run. With `-f` or `--set`, helm drops the values you set earlier and do not pass again; add
@@ -319,12 +388,12 @@ The blueprint refused these values, in azuredevops-provider-kog/templates/once.y
 ```
 
 To show the chart's explanation there, the platform team adds the chart to core-provider's values. The text is the same
-in every version from 0.34.0 to 0.39.0 and contains no value:
+in every version from 0.34.0 to 0.39.1 and contains no value:
 
 ```yaml
 errorTexts:
   additionalCheckedCharts:
-    - oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog >=0.34.0 <=0.39.0
+    - oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog >=0.34.0 <=0.39.1
 ```
 
 The address must be the one in the CompositionDefinition's `spec.chart.url`; with a mirror written there, list the
@@ -357,7 +426,7 @@ kind in namespace and name order). Measured on 1.22.0: once the copy's OpenAPI C
 on 1.22.0, deleting an `Environment`, a `Queue` and a `Feed` of the first installation finished in 3 seconds, so the
 namespace order decides this.
 
-Update to oasgen-provider 1.26.1 (1.24.2 is fine too). Measured on 1.24.0, with the stuck copy in the first installation's namespace, in one sorting
+Update to oasgen-provider 1.26.2 (1.24.2 is fine too). Measured on 1.24.0, with the stuck copy in the first installation's namespace, in one sorting
 before it and in one sorting after it: the stuck RestDefinitions were gone within 21 seconds without help; no RBAC
 object, CRD or other object of the first installation was deleted or replaced.
 
@@ -875,16 +944,18 @@ pipeline with `pool: vmImage: ubuntu-latest` reached `completed`/`succeeded` on 
 Microsoft-hosted agent ran the job, and there was exactly one run. In a private project, Microsoft-hosted agents need a
 parallel job: without one, Azure DevOps fails the run with "No hosted parallelism has been purchased or granted".
 
-### Upgrading oasgen-provider to 1.26.1
+### Upgrading oasgen-provider to 1.26.2
 
-Chart 0.39.0 pins oasgen-provider 1.26.1. It changes no RestDefinition, and both charts' floors stay `>= 1.21.0`.
+Chart 0.39.1 pins oasgen-provider 1.26.2. It changes no RestDefinition, and both charts' floors stay `>= 1.21.0`.
 
-Go straight to 1.26.1, not to 1.26.0: 1.26.1 also brings a dependency update that closes known advisories
-([release notes](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.26.1)). Never install 1.24.1.
+Go straight to 1.26.2. 1.26.0 lacks a dependency update that closes known advisories
+([release notes](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.26.1)), and 1.26.1 can log a secret
+value in an encoded form, for example JSON-escaped
+([release notes](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.26.2)). Never install 1.24.1.
 Coming from 1.21.0 or older, read [Upgrading to 1.22.0](#upgrading-oasgen-provider-to-1220) too: do not change
 referenced Secrets while you upgrade.
 
-**Check the RestDefinition names before you upgrade.** This lists the ones of exactly 62 characters, which 1.26.1 does
+**Check the RestDefinition names before you upgrade.** This lists the ones of exactly 62 characters, which 1.26.2 does
 not repair ([the names that give it](../chart/README.md#a-name-of-exactly-62-characters),
 [oasgen-provider#1431](https://github.com/krateo-platformops/oasgen-provider/issues/1431)). It changes nothing, and needs
 `jq`:
@@ -894,7 +965,7 @@ kubectl get restdefinitions.ogen.krateo.io -A -o json |
   jq -r '.items[] | select((.metadata.name | length) == 62) | "\(.metadata.namespace)/\(.metadata.name)"'
 ```
 
-It must run without an error and print nothing. If it lists any, those kinds will not deploy on 1.26.1 either.
+It must run without an error and print nothing. If it lists any, those kinds will not deploy on 1.26.2 either.
 
 Steps 1 and 2 upgrade oasgen-provider. `helm list -A` shows your release names and namespaces; put yours if they differ.
 Without `-f` or `--set`, `helm upgrade` keeps the values you set before. If you pass any, the others are dropped unless you
@@ -904,43 +975,43 @@ also pass `--reset-then-reuse-values` (helm 3.14 or later).
 
    ```sh
    helm upgrade oasgen-provider-crds oci://ghcr.io/krateo-platformops/charts/oasgen-provider-crds \
-     --version 1.26.1 --namespace krateo-system
+     --version 1.26.2 --namespace krateo-system
    ```
 
 2. The provider:
 
    ```sh
    helm upgrade oasgen-provider oci://ghcr.io/krateo-platformops/charts/oasgen-provider \
-     --version 1.26.1 --namespace krateo-system
+     --version 1.26.2 --namespace krateo-system
    ```
 
 3. The chart, then the config chart. Installed with helm:
 
    ```sh
    helm upgrade ado oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog \
-     --version 0.39.0 --namespace krateo-system
+     --version 0.39.1 --namespace krateo-system
    helm upgrade ado-config oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
-     --version 0.39.0 --namespace krateo-system
+     --version 0.39.1 --namespace krateo-system
    ```
 
    Installed through Krateo, change the version in each `CompositionDefinition` instead:
 
    ```sh
    kubectl patch compositiondefinition azuredevops-provider-kog -n krateo-system --type=merge \
-     -p '{"spec":{"chart":{"version":"0.39.0"}}}'
+     -p '{"spec":{"chart":{"version":"0.39.1"}}}'
    ```
 
-   It is through when `helm list -n krateo-system` shows chart `azuredevops-provider-kog-0.39.0` as `deployed` and
+   It is through when `helm list -n krateo-system` shows chart `azuredevops-provider-kog-0.39.1` as `deployed` and
    `kubectl get restdefinitions -n krateo-system` shows every one `Ready`. Only then:
 
    ```sh
    kubectl patch compositiondefinition azuredevops-provider-kog-config -n krateo-system --type=merge \
-     -p '{"spec":{"chart":{"version":"0.39.0"}}}'
+     -p '{"spec":{"chart":{"version":"0.39.1"}}}'
    ```
 
-   It is through when `helm list -n krateo-system` shows chart `azuredevops-provider-kog-config-0.39.0` as `deployed`.
+   It is through when `helm list -n krateo-system` shows chart `azuredevops-provider-kog-config-0.39.1` as `deployed`.
 
-What changes (source-read, 1.24.2 to 1.26.1):
+What changes (source-read, 1.24.2 to 1.26.2):
 
 - Every generated controller restarts once, with the new image.
 - A controller that is not ready because its RBAC was deleted, or because it runs an older render, is now repaired by
@@ -949,36 +1020,41 @@ What changes (source-read, 1.24.2 to 1.26.1):
 
 For everything else, read the release notes of oasgen-provider
 [1.25.0](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.25.0),
-[1.26.0](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.26.0) and
-[1.26.1](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.26.1).
+[1.26.0](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.26.0),
+[1.26.1](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.26.1) and
+[1.26.2](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.26.2).
 
 Measured with these steps (2027-01-01, kind, Kubernetes 1.36, core-provider 2.13.206 where Krateo installs, a stand-in for
-Azure DevOps, one run each):
+Azure DevOps, one run each, with chart 0.39.0, which installs the same objects as 0.39.1):
 
 | From | Installed as | RestDefinitions Ready, before and after |
 |---|---|---|
 | 1.21.0, chart 0.33.1 | helm, `azuredevops-provider-kog` (two names over 52 characters) | 25 of 25, 25 of 25 |
 | 1.24.2, chart 0.38.0 | Krateo, `ado` | 25 of 25, 25 of 25 |
 | 1.24.2, chart 0.38.0 | Krateo, `azuredevops-provider-kog` (eight names over 52 characters) | 25 of 25, 25 of 25 |
+| 1.26.1, chart 0.39.0 (steps 1 and 2 only) | Krateo, `ado` | 25 of 25, 25 of 25 |
 | 1.25.0, chart 0.35.0 | Krateo, `azuredevops-provider-kog` | 17 of 25, 25 of 25 |
 
 - No CRD, RestDefinition or generated controller's ServiceAccount was replaced, and no container restarted on its own.
 - In the last row steps 1 and 2 alone were enough: all 25 were `Ready` about 3 and a half minutes after step 1 began.
-- In the first two rows the config chart was installed too, with one object each of 24 kinds (not `GitPush`): no object or
-  Configuration was replaced, and every object was seen by its controller before, after, and after a change.
+- Where the name is `ado`, and in the first row, the config chart was installed too, with one object each of 24 kinds (not
+  `GitPush`): no object or Configuration was replaced, and every object was seen by its controller before, after, and
+  after a change.
 
-#### Going back from 1.26.1
+#### Going back from 1.26.2
 
+- **To 1.26.1.** `oasgen-provider`, then `oasgen-provider-crds` (the commands of steps 2 and 1 with that version); the
+  charts can stay. Measured through Krateo with `ado` and objects of 24 kinds: 25 of 25 `Ready`, nothing replaced.
 - **To 1.24.2.** In this order: the chart and the config chart to 0.38.0 (step 3 with that version), then
   `oasgen-provider` to 1.24.2, then `oasgen-provider-crds` (the commands of steps 2 and 1 with that version).
   Measured through Krateo with `ado` and objects of 24 kinds: 25 of 25 `Ready`, nothing replaced.
-- **To 1.21.0.** Follow [Going back to 1.21.0](#going-back-to-1210). Measured with helm, from 1.26.1 with chart 0.39.0:
+- **To 1.21.0.** Follow [Going back to 1.21.0](#going-back-to-1210). Measured with helm, from 1.26.2 with chart 0.39.0:
   25 of 25 `Ready`, nothing replaced, also after the charts went back to 0.33.1.
 
 ### Upgrading oasgen-provider to 1.24.2
 
-This is an older version. This chart version pins 1.26.1: see
-[Upgrading oasgen-provider to 1.26.1](#upgrading-oasgen-provider-to-1261).
+This is an older version. This chart version pins 1.26.2: see
+[Upgrading oasgen-provider to 1.26.2](#upgrading-oasgen-provider-to-1262).
 
 Charts 0.36.0 to 0.38.0 pin oasgen-provider 1.24.2, and both charts' floors stay `>= 1.21.0`. Of these, only 0.38.0
 changes a RestDefinition: `Pipeline` gains [the default queue](#the-default-queue-of-a-pipeline).
@@ -1085,7 +1161,7 @@ kubectl get restdefinitions.ogen.krateo.io -A -o json |
 ```
 
 It must run without an error and print nothing. If it lists any, do not install this version: go to
-[1.26.1](#upgrading-oasgen-provider-to-1261) instead (1.24.2 is fine too). Renaming is not a way out: a new release name means new RestDefinitions.
+[1.26.2](#upgrading-oasgen-provider-to-1262) instead (1.24.2 is fine too). Renaming is not a way out: a new release name means new RestDefinitions.
 
 1. `helm upgrade` `oasgen-provider-crds` to 1.24.0.
 2. `helm upgrade` `oasgen-provider` to 1.24.0.
@@ -1112,7 +1188,7 @@ Measured (kind, Kubernetes 1.36, core-provider 2.13.193, chart 0.33.1, update fr
   1.22.0 (measured on three controllers with one resource each, over 20 minutes).
 
 The update does not reliably repair a cluster whose controllers already lost their RBAC (upstream
-[#1394](https://github.com/krateo-platformops/oasgen-provider/issues/1394)). From oasgen-provider 1.25.0, 1.26.1
+[#1394](https://github.com/krateo-platformops/oasgen-provider/issues/1394)). From oasgen-provider 1.25.0, 1.26.2
 included, a controller that is not ready because its RBAC was deleted is repaired (source-read).
 
 Measured 2026-12-26 against a real Azure DevOps organization (kind, Kubernetes 1.36, core-provider 2.13.193), starting
@@ -1145,7 +1221,7 @@ kubectl get restdefinitions.ogen.krateo.io -A -o json |
 ```
 
 It must run without an error and print nothing. If it lists any, do not install this version: go to
-[1.26.1](#upgrading-oasgen-provider-to-1261) instead (1.24.2 is fine too). Renaming is not a way out: a new release name means new RestDefinitions.
+[1.26.2](#upgrading-oasgen-provider-to-1262) instead (1.24.2 is fine too). Renaming is not a way out: a new release name means new RestDefinitions.
 
 1. `helm upgrade` `oasgen-provider-crds` to 1.22.0.
 2. `helm upgrade` `oasgen-provider` to 1.22.0.

@@ -39,7 +39,7 @@ This chart first, the config chart second. Use one of the two ways.
 namespace. Define it in your shell; the steps below use it.
 
 ```sh
-VERSION=0.39.0
+VERSION=0.39.1
 rds() {
   kubectl get restdefinitions.ogen.krateo.io -n krateo-system \
     -o jsonpath='{range .items[?(@.spec.resourceGroup=="azuredevops.krateo.io")]}restdefinitions.ogen.krateo.io/{.metadata.name}{"\n"}{end}'
@@ -59,7 +59,7 @@ A RestDefinition whose name is longer than 52 characters never becomes Ready on 
 It stays `Ready=False`, with a message that says `must be no more than 63 bytes` (measured with 1.24.0 and 1.25.0, and
 with 1.22.0 on test definitions; 1.23.0 has the same code). oasgen-provider 1.24.2 repairs it
 ([release notes](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.24.2)); measured with this chart,
-see the table. 1.26.0 and later have the repair too, so 1.26.1, which this chart version pins, is fine
+see the table. 1.26.0 and later have the repair too, so 1.26.2, which this chart version pins, is fine
 ([release notes](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.26.0)). The floor of this chart
 stays 1.21.0, so keep the name short unless you know the cluster runs 1.24.2, or 1.26.0 or later.
 
@@ -89,8 +89,8 @@ A kind that is not Ready after a new install has no controller, so nothing handl
 
 #### A name of exactly 62 characters
 
-A RestDefinition whose name is exactly 62 characters does not deploy on any oasgen-provider from 1.18.0 on, 1.26.1
-included (measured on 1.18.0, 1.22.0, 1.24.0, 1.24.2 and 1.26.1;
+A RestDefinition whose name is exactly 62 characters does not deploy on any oasgen-provider from 1.18.0 on, 1.26.2
+included (measured on 1.18.0, 1.22.0, 1.24.0, 1.24.2, 1.26.1 and 1.26.2;
 [oasgen-provider#1431](https://github.com/krateo-platformops/oasgen-provider/issues/1431)). With all 25 kinds, do
 not use:
 

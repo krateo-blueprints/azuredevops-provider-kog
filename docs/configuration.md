@@ -51,7 +51,7 @@ From chart 0.37.0 `authentication` can hold `bearer` instead of `basic`, for a M
 ```
 
 Declare exactly one of the two. With both, the controller uses either one, in no fixed order (source-read,
-oasgen-provider 1.26.1).
+oasgen-provider 1.26.2).
 
 ## The config chart
 
