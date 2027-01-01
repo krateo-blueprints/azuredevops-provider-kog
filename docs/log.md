@@ -30,7 +30,14 @@ Curated history; release notes live in GitHub Releases.
   was the only kind whose read had a parameter named like a field of its status.
   - Measured 2027-01-01 with direct calls: after an update, a GET with the old revision still returns the old definition,
     a GET without it returns the new one, and a PUT with the old revision is refused with HTTP 500.
-- The live test of chart 0.38.0 itself is still to come.
+- Live test on Azure DevOps Services, 2027-01-01, with the chart of this release built from its source, oasgen-provider
+  1.24.2 and a Microsoft Entra token: all 25 kinds created, and changed and deleted where the kind supports it. In
+  addition:
+  - A `Run` of a pipeline with `spec.queue` ended `succeeded`.
+  - A pipeline made without a queue: the run is refused with 400; `spec.queue` is added to the resource; the id stays the
+    same and the run is accepted and succeeds.
+  - The queue removed outside the resource was put back after 111 s (one measurement; the controller checks every 3 minutes).
+  - After another change outside the resource, a rename through the resource was applied.
 
 ## 2026-12-31 — sign in with a Microsoft Entra token (chart 0.37.0)
 
