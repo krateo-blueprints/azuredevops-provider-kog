@@ -28,7 +28,7 @@ Write CRs against that version, not `v1alpha1`.
 |---|---|---|---|
 | `GitRepository` | `azuredevops.krateo.io/v7-1` | `organization`, `project`, `name`, `parentRepository` (fork), `sourceRef` (fork) | `id`, `name`, `defaultBranch`, `remoteUrl`, `sshUrl`, `webUrl`, `url` |
 | `GitPush` | `azuredevops.krateo.io/v7-1` | `organization`, `project`, `repositoryId` (the repository's GUID; a name is refused), `refUpdates[]` `{name, oldObjectId}`, `commits[]` `{comment, changes[] {changeType, item.path, newContent {content, contentType}}}` | `pushId`, `date`, `url` |
-| `Pipeline` | `azuredevops.krateo.io/v7-1` | `organization`, `project`, `name`, `path`, `process {type: 2, yamlFilename}`, `repository {id, type, defaultBranch}` | `id`, `name`, `path`, `revision`, `url`, `queueStatus` |
+| `Pipeline` | `azuredevops.krateo.io/v7-1` | `organization`, `project`, `name`, `path`, `process {type: 2, yamlFilename}`, `repository {id, type, defaultBranch}`, `queue {name}` | `id`, `name`, `path`, `revision`, `url`, `queueStatus` |
 | `PipelinePermission` | `azuredevops.krateo.io/v7-1-preview` | `organization`, `project`, `resourceType`, `resourceId`, `allPipelines {authorized}`, `pipelines[] {id, authorized}` | `resource` |
 | `TeamProject` | `azuredevops.krateo.io/v7-1` | `organization`, `name`, `description`, `visibility`, `capabilities {versioncontrol.sourceControlType, processTemplate.templateTypeId}` | `id`, `name`, `state`, `revision`, `url`, `visibility` |
 | `Environment` | `azuredevops.krateo.io/v7-1` | `organization`, `project`, `name`, `description` | `id`, `name`, `createdOn`, `lastModifiedOn` |

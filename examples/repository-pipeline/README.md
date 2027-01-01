@@ -17,6 +17,9 @@ Prerequisites: [dev-cluster](../dev-cluster/README.md) (oasgen-provider 1.24.2, 
 its RestDefinitions Ready), the config chart installed with `configurationName: azuredevops`, an
 existing project, and an existing environment for the last step.
 
+`4-pipeline.yaml` sets `queue: {name: Azure Pipelines}`, the pipeline's default queue: without one Azure DevOps refuses
+to run it ([usage](../../docs/usage.md#the-default-queue-of-a-pipeline)). Change the name if your project has another.
+
 Set `ORG`, `PROJECT` and, for the last step, `ENV_ID`; then apply the files in order. After the
 repository exists, export `REPO_ID`, its `status.id`: `GitPush` and `PullRequest` take the
 repository's GUID and refuse a name, because a name stops resolving when the repository is

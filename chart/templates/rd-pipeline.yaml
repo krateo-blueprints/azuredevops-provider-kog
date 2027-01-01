@@ -16,6 +16,9 @@ spec:
       - path
     # Append-only once generated. id addresses get/update/delete; revision is the optimistic-
     # concurrency token the PUT must echo.
+    # A status field also fills a request parameter of the same name. The get's `revision` parameter is
+    # therefore removed from the document (hack/oas-recipes/pipeline.yaml): with it every read returned
+    # the old revision, and no change made outside the CR was seen.
     additionalStatusFields:
       - id
       - revision
@@ -41,12 +44,17 @@ spec:
       - taskIdFilter
       - processType
       - yamlFilename
-      - revision
       - propertyFilters
       - secretsSourceDefinitionId
       - secretsSourceDefinitionRevision
-    # Compare what the PUT expresses: name, path, process, repository.
+    # Compare what the PUT expresses: name, path, process, repository, queue. A field the CR does not
+    # set is not compared, so a pipeline without spec.queue reports no drift for the queue it has.
     compareScope: updatable
+    # The comparison skips a field the response does not return. So a pipeline that has no default
+    # queue (adopted, or cleared outside the CR) would read as up to date while spec.queue names one.
+    # Here a declared queue that is absent is drift.
+    requirePresentFields:
+      - queue
     configurationFields:
       - fromOpenAPI: {name: api-version, in: query}
         fromRestDefinition: {actions: ["*"]}
@@ -76,7 +84,9 @@ spec:
           - inPath: definitionId
             inCustomResource: status.id
       # PUT replaces the whole definition: anything set outside the CR (UI variables, trigger
-      # overrides) is reset to what the CR declares. A YAML pipeline keeps its config in its file.
+      # overrides, the default queue) is reset to what the CR declares. A PUT without `queue` REMOVES
+      # the queue the pipeline had, and Azure DevOps then refuses to run it. A YAML pipeline keeps
+      # the rest of its config in its file.
       - action: update
         method: PUT
         path: /{organization}/{project}/_apis/build/definitions/{definitionId}

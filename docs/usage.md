@@ -12,7 +12,7 @@ timestamp: 2026-11-07T00:00:00Z
 ## Prerequisites
 
 - Kubernetes **>= 1.36** (required by the oasgen-provider 1.24.2 chart).
-- oasgen-provider **1.21.0** or later. Chart 0.37.0 pins 1.24.2, as 0.36.0 and 0.36.1 do; the floor is `>= 1.21.0` (chart 0.32.0 is the last one with the floor `>= 1.16.0`). Install the `oasgen-provider-crds` chart, then `oasgen-provider`, then this chart. Before upgrading, read [Upgrading oasgen-provider to 1.24.2](#upgrading-oasgen-provider-to-1242), and the sections of the versions you skip.
+- oasgen-provider **1.21.0** or later. Chart 0.38.0 pins 1.24.2, as 0.36.0 to 0.37.0 do; the floor is `>= 1.21.0` (chart 0.32.0 is the last one with the floor `>= 1.16.0`). Install the `oasgen-provider-crds` chart, then `oasgen-provider`, then this chart. Before upgrading, read [Upgrading oasgen-provider to 1.24.2](#upgrading-oasgen-provider-to-1242), and the sections of the versions you skip.
   [examples/dev-cluster](../examples/dev-cluster/README.md) has the commands.
 - An organization on Azure DevOps Services, the cloud service (`dev.azure.com`). Self-hosted Azure DevOps Server is
   not supported.
@@ -23,7 +23,7 @@ timestamp: 2026-11-07T00:00:00Z
 
 ```sh
 helm install ado oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog \
-  --version 0.37.0 --namespace krateo-system
+  --version 0.38.0 --namespace krateo-system
 ```
 
 `ado` is the release name. Keep it short: with oasgen-provider 1.22.0 to 1.25.0, except 1.24.2, a name over 20 characters
@@ -56,7 +56,7 @@ kubectl -n krateo-system create secret generic azuredevops-pat \
   --from-literal=username=kog --from-literal=token="$AZURE_DEVOPS_PAT"
 helm install ado-config \
   oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
-  --version 0.37.0 --namespace krateo-system
+  --version 0.38.0 --namespace krateo-system
 ```
 
 Use a PAT scoped to one organization: global PATs stop working on 2027-01-27
@@ -108,7 +108,7 @@ The same command renews the token. For a new installation, install the config ch
 ```sh
 helm install ado-config \
   oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
-  --version 0.37.0 --namespace krateo-system \
+  --version 0.38.0 --namespace krateo-system \
   --set authentication=bearer --set secretName=azuredevops-entra
 ```
 
@@ -179,7 +179,7 @@ Webhook generator cannot sign assertions or use workload identity federation its
 
 The order matters: the Configuration CRDs accept `bearer` only after the provider chart 0.37.0 is processed.
 
-1. Upgrade the provider chart to 0.37.0 ([step 3 of the upgrade](#upgrading-oasgen-provider-to-1242)) and wait until every
+1. Upgrade the provider chart to 0.38.0 ([step 3 of the upgrade](#upgrading-oasgen-provider-to-1242)) and wait until every
    RestDefinition is `Ready`.
 2. Check that every Configuration CRD has the new method, because `Ready` can still be the state from before the upgrade.
    This changes nothing, needs `jq`, and must run without an error and print nothing. If it lists a CRD, wait and repeat.
@@ -197,7 +197,7 @@ The order matters: the Configuration CRDs accept `bearer` only after the provide
 
    ```sh
    helm upgrade ado-config oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
-     --version 0.37.0 --namespace krateo-system --reset-then-reuse-values \
+     --version 0.38.0 --namespace krateo-system --reset-then-reuse-values \
      --set authentication=bearer --set secretName=azuredevops-entra
    ```
 
@@ -798,6 +798,44 @@ absence is not an absence of the risk: the failure path above exists on 1.8.3 to
 (`createReachedTheVendor` is identical in 1.8.3 and 1.10.0). 1.11.0 changes only the message text
 of that path (oasgen-provider issue 1203), not the behaviour.
 
+### The default queue of a Pipeline
+
+From chart 0.38.0 a `Pipeline` takes `spec.queue.name`: the project's agent queue that the pipeline uses by default
+(**Project settings** > **Agent pools**). A new project has one called `Azure Pipelines`.
+
+```yaml
+spec:
+  queue: {name: Azure Pipelines}
+```
+
+Set it. A pipeline with no default queue cannot be started: Azure DevOps refuses the run with HTTP 400
+`No pool was specified.`, also when the pipeline's YAML names a pool or uses `pool: server`. A `Run` of such a pipeline
+never becomes `Ready`. Charts before 0.38.0 create pipelines that way.
+
+- **Repairing a pipeline that exists:** upgrade, then add `spec.queue` to its resource. Check first that the upgraded
+  definition has reached your cluster: `kubectl explain pipelines.azuredevops.krateo.io.spec.queue` must answer.
+- **The name must be exact.** A name that does not exist is refused with HTTP 400 `Agent pool <name> was not found.`
+- **Without `spec.queue`, a queue set by hand is lost.** An update replaces the whole definition. When the chart changes
+  a pipeline whose resource has no `spec.queue`, a queue set in Azure DevOps (in the UI, or before you adopted the
+  pipeline) is removed, and the pipeline stops running. The queue alone is not compared then, so it is not reported as
+  drift. Put the queue in the resource.
+- **With `spec.queue`**, another queue, or none, at Azure DevOps counts as drift and the pipeline is updated.
+
+### Fixed in 0.38.0: a Pipeline changed outside its resource
+
+Up to chart 0.37.0 the controller read a pipeline at the revision it had seen last, not at the latest one. So, after
+somebody changed a pipeline in Azure DevOps:
+
+- the resource stayed `Ready` and the change was not reported or undone;
+- a later change of the resource was refused with `Cannot update outdated pipeline definition version`.
+
+From 0.38.0 the controller reads the latest revision.
+
+**Before you upgrade:** differences that went unnoticed are found now, and the pipeline is set back to what its resource
+says. Compare the name, folder, YAML file, repository and default branch of each pipeline with its resource, and put the
+values you want to keep in the resource. Also set `spec.queue`: an update removes a queue the resource does not name
+([above](#the-default-queue-of-a-pipeline)).
+
 ### Acting on a pipeline run's outcome
 
 `Ready=True` on a `Run` means the run exists in Azure DevOps, not that it succeeded. To act on the
@@ -818,7 +856,8 @@ parallel job: without one, Azure DevOps fails the run with "No hosted parallelis
 
 ### Upgrading oasgen-provider to 1.24.2
 
-Charts 0.36.0 to 0.37.0 pin oasgen-provider 1.24.2. They change no RestDefinition, and both charts' floors stay `>= 1.21.0`.
+Charts 0.36.0 to 0.38.0 pin oasgen-provider 1.24.2, and both charts' floors stay `>= 1.21.0`. Of these, only 0.38.0
+changes a RestDefinition: `Pipeline` gains [the default queue](#the-default-queue-of-a-pipeline).
 
 **Never install 1.24.1**: its charts are stamped 1.24.1 and run 1.25.0's images
 ([release notes](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.24.1)). If a RestDefinition name
@@ -857,27 +896,27 @@ also pass `--reset-then-reuse-values` (helm 3.14 or later).
 
    ```sh
    helm upgrade ado oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog \
-     --version 0.37.0 --namespace krateo-system
+     --version 0.38.0 --namespace krateo-system
    helm upgrade ado-config oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog-config \
-     --version 0.37.0 --namespace krateo-system
+     --version 0.38.0 --namespace krateo-system
    ```
 
    Installed through Krateo, change the version in each `CompositionDefinition` instead:
 
    ```sh
    kubectl patch compositiondefinition azuredevops-provider-kog -n krateo-system --type=merge \
-     -p '{"spec":{"chart":{"version":"0.37.0"}}}'
+     -p '{"spec":{"chart":{"version":"0.38.0"}}}'
    ```
 
-   It is through when `helm list -n krateo-system` shows chart `azuredevops-provider-kog-0.37.0` as `deployed` and
+   It is through when `helm list -n krateo-system` shows chart `azuredevops-provider-kog-0.38.0` as `deployed` and
    `kubectl get restdefinitions -n krateo-system` shows every one `Ready`. Only then:
 
    ```sh
    kubectl patch compositiondefinition azuredevops-provider-kog-config -n krateo-system --type=merge \
-     -p '{"spec":{"chart":{"version":"0.37.0"}}}'
+     -p '{"spec":{"chart":{"version":"0.38.0"}}}'
    ```
 
-   It is through when `helm list -n krateo-system` shows chart `azuredevops-provider-kog-config-0.37.0` as `deployed`.
+   It is through when `helm list -n krateo-system` shows chart `azuredevops-provider-kog-config-0.38.0` as `deployed`.
 
 What changes (source-read, 1.24.0 to 1.24.2): the labels of each controller's key Secret are shortened when they would
 pass 63 characters. The Secret's name does not change.

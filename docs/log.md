@@ -11,6 +11,34 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2027-01-01 — Pipeline: the default queue (chart 0.38.0)
+
+- `Pipeline` has a new optional field `spec.queue.name`, the project's agent queue the pipeline uses by default
+  ([usage](./usage.md#the-default-queue-of-a-pipeline)). The oasgen-provider pin stays 1.24.2.
+- Measured 2027-01-01 against Azure DevOps Services, with direct calls and with chart 0.37.0:
+  - A pipeline created through `build/definitions` without `queue` has no default queue. Starting it is refused with
+    HTTP 400 `No pool was specified.`, also when its YAML names a pool or uses `pool: server`. So a `Pipeline` made by
+    the chart could not run, and a `Run` of it never became `Ready`.
+  - With `queue: {name: "Azure Pipelines"}` in the create body it runs. Adding the queue with a later PUT repairs an
+    existing pipeline.
+  - A PUT without `queue` removes the queue a pipeline had.
+  - A queue name that does not exist is refused with HTTP 400 `Agent pool <name> was not found.`
+  - The GET returns `queue.name`.
+- Fixed: a change made to a pipeline outside its resource was never seen, and the next change of the resource was refused
+  ([usage](./usage.md#fixed-in-0380-a-pipeline-changed-outside-its-resource)). The read had an optional `revision`
+  parameter, and the controller filled it from `status.revision`. The parameter is removed from the document. `Pipeline`
+  was the only kind whose read had a parameter named like a field of its status.
+  - Measured 2027-01-01 with direct calls: after an update, a GET with the old revision still returns the old definition,
+    a GET without it returns the new one, and a PUT with the old revision is refused with HTTP 500.
+- Live test on Azure DevOps Services, 2027-01-01, with the chart of this release built from its source, oasgen-provider
+  1.24.2 and a Microsoft Entra token: all 25 kinds created, and changed and deleted where the kind supports it. In
+  addition:
+  - A `Run` of a pipeline with `spec.queue` ended `succeeded`.
+  - A pipeline made without a queue: the run is refused with 400; `spec.queue` is added to the resource; the id stays the
+    same and the run is accepted and succeeds.
+  - The queue removed outside the resource was put back after 111 s (one measurement; the controller checks every 3 minutes).
+  - After another change outside the resource, a rename through the resource was applied.
+
 ## 2026-12-31 — sign in with a Microsoft Entra token (chart 0.37.0)
 
 - The config chart has a new value `authentication`: `basic` (default, a PAT) or `bearer`, a Microsoft Entra access token
