@@ -11,6 +11,14 @@ timestamp: 2026-11-07T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2027-01-01 — Showing why a second installation is refused
+
+- From core-provider 2.13.196 the refusal of a second installation names only the file and the line. The platform can show
+  the chart's explanation by listing the chart in `errorTexts.additionalCheckedCharts`
+  ([usage](./usage.md#one-installation-per-kind-and-cluster)). The chart is unchanged.
+- Measured with the published chart 0.39.0 against a real Azure DevOps organization (kind, Kubernetes 1.36, core-provider
+  2.13.206): a fresh installation, and an update from 0.38.0 on oasgen-provider 1.24.2 with six live objects.
+
 ## 2027-01-01 — oasgen-provider 1.26.1 (chart 0.39.0)
 
 - Pinned oasgen-provider 1.26.1, from 1.24.2. No RestDefinition changes; the floors stay `>= 1.21.0`. Go straight to

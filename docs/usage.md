@@ -311,6 +311,27 @@ anything is created. Use the existing installation and delete the new one, or gi
 installations with no kind in common are allowed, and so is another `resourceGroup`. The owner of a kind is written in
 the annotation `krateo.io/owned-by-restdefinition` of its CustomResourceDefinition, as `<namespace>/<release>-<kind>`.
 
+Through Krateo the refusal is on the second composition: `ChartRenderable` is `False` with reason `TemplateRefused`. Since
+core-provider 2.13.196 its message names only the place in the chart:
+
+```text
+The blueprint refused these values, in azuredevops-provider-kog/templates/once.yaml:24; its own text is not shown here
+```
+
+To show the chart's explanation there, the platform team adds the chart to core-provider's values. The text is the same
+in every version from 0.34.0 to 0.39.0 and contains no value:
+
+```yaml
+errorTexts:
+  additionalCheckedCharts:
+    - oci://ghcr.io/krateo-blueprints/charts/azuredevops-provider-kog >=0.34.0 <=0.39.0
+```
+
+The address must be the one in the CompositionDefinition's `spec.chart.url`; with a mirror written there, list the
+mirror. Plain `helm install` always shows the explanation. Measured with chart
+0.39.0 on core-provider 2.13.206: both messages appeared 10 seconds after the second composition was created, no
+RestDefinition was created, and the first installation kept all its objects.
+
 The check reads that CustomResourceDefinition and, if it names another owner, lists the RestDefinitions, so whoever
 installs needs `get` on CustomResourceDefinitions and `list` on RestDefinitions across the cluster. Without them, set
 `checkExistingInstallation: false`, on install and on every upgrade; oasgen-provider then still refuses a second owner
